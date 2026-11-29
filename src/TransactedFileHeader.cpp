@@ -24,6 +24,19 @@ namespace thekogans {
         THEKOGANS_UTIL_IMPLEMENT_TRANSACTED_FILE_OBJECT (
             thekogans::util::TransactedFile::Header, 1, TransactedFile::Header::SIZE)
 
+        void TransactedFile::Header::GetPageMapParameters (
+                const std::string &path,
+                ui8 &bitsPerSegment,
+                ui8 &bitsPerLevel,
+                ui8 &bitsPerPage,
+                ui8 &bitsPerAddress) {
+            // FIXME: digout the real params.
+            bitsPerSegment = 32;
+            bitsPerLevel = 8;
+            bitsPerPage = 20;
+            bitsPerAddress = 32;
+        }
+
         void TransactedFile::Header::Read (Serializer &serializer) {
             ui32 magic;
             serializer >> magic;
@@ -50,7 +63,8 @@ namespace thekogans {
                     }
                     file->registry.Reset ();
                 }
-                serializer >> flags >> dictionaryOffset >> allocatorOffset >> registryOffset;
+                serializer >> bitsPerSegment >> bitsPerLevel >> bitsPerPage >> bitsPerAddress >>
+                    flags >> dictionaryOffset >> allocatorOffset >> registryOffset;
                 file->dictionary.Reset (new TransactedFileTypeDictionary);
                 {
                     ObjectRange dictionaryRange (file, dictionaryOffset);
@@ -104,7 +118,8 @@ namespace thekogans {
                     registryOffset = object->GetOffset ();
                 }
             }
-            serializer << MAGIC32 << flags << dictionaryOffset << allocatorOffset << registryOffset;
+            serializer << MAGIC32 << bitsPerSegment << bitsPerLevel << bitsPerPage << bitsPerAddress <<
+                flags << dictionaryOffset << allocatorOffset << registryOffset;
         }
 
         void TransactedFile::Header::Init (

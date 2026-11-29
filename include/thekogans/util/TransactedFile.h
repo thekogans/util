@@ -147,8 +147,8 @@ namespace thekogans {
             #include "thekogans/util/TransactedFileRange.h"
             #include "thekogans/util/TransactedFileBlock.h"
             #include "thekogans/util/TransactedFileObject.h"
-            #include "thekogans/util/TransactedFileAllocator.h"
             #include "thekogans/util/TransactedFileRegistry.h"
+            #include "thekogans/util/TransactedFileAllocator.h"
             #include "thekogans/util/TransactedFileHeader.h"
             #include "thekogans/util/TransactedFileHeapWalker.h"
 
@@ -211,12 +211,7 @@ namespace thekogans {
             /// Open the file.
             /// \param[in] path Path to file to open.
             /// \return Open file pointer.
-            static SharedPtr Open (
-                const std::string &path,
-                std::size_t bitsPerSegment = 32,
-                std::size_t bitsPerLevel = 8,
-                std::size_t bitsPerPage = 20,
-                std::size_t bitsPerAddress = BitWidth<AddressType>::value);
+            static SharedPtr Open (const std::string &path);
             /// \brief
             /// Create the file.
             /// \param[in] endianness File endianness.
@@ -288,20 +283,20 @@ namespace thekogans {
                 return header->IsSecure ();
             }
 
-            virtual DynamicCreatable::TypeDictionary::SharedPtr GetTypeDictionary () const override {
-                return dictionary;
+            virtual DynamicCreatable::TypeDictionary *GetTypeDictionary () const override {
+                return dictionary.Get ();
             }
             /// \brief
             /// Return the \see{Allocator} attached to this file.
             /// \return allocator.
-            inline Allocator::SharedPtr GetAllocator () const {
-                return allocator;
+            inline Allocator *GetAllocator () const {
+                return allocator.Get ();
             }
             /// \brief
             /// Return the \see{Registry} attached to this file.
             /// \return registry.
-            inline Registry::SharedPtr GetRegistry () const {
-                return registry;
+            inline Registry *GetRegistry () const {
+                return registry.Get ();
             }
 
             inline int GetTransactionPhase () const {

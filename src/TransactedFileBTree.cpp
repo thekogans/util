@@ -329,8 +329,8 @@ namespace thekogans {
             SpinLock faultInStripes[FAULT_IN_STRIPE_COUNT];
 
             inline SpinLock &GetFaultInStripe (
-                const void *node,
-                ui32 slot) noexcept {
+                    const void *node,
+                    ui32 slot) noexcept {
                 std::uintptr_t hash =
                     (reinterpret_cast<std::uintptr_t> (node) >> 6) ^
                     (static_cast<std::uintptr_t> (slot) * 2654435761u);

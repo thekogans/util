@@ -46,7 +46,6 @@ namespace thekogans {
         /// to disasters. Instead, use the registry to 'register' a WeakPtr to
         /// the object that can later be used to create a SharedPtr (if the object
         /// still exists).
-
         template<
             typename T,
             typename Lock = SpinLock,
@@ -56,10 +55,10 @@ namespace thekogans {
         public:
             /// \brief
             /// Default initial entry list size.
-            static const std::size_t DEFAULT_ENTRIES_SIZE = 1024;
+            static constexpr std::size_t DEFAULT_ENTRIES_SIZE = 1024;
             /// \brief
             /// Bit pattern for an invalid token.
-            static const ui64 INVALID_TOKEN = NIDX64;
+            static constexpr ui64 INVALID_TOKEN = NIDX64;
 
             /// \struct RefCountedRegistry::Token RefCountedRegistry.h
             /// thekogans/util/RefCountedRegistry.h

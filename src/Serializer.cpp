@@ -637,7 +637,7 @@ namespace thekogans {
         std::size_t Serializer::Size (const SerializableHeader &header) noexcept {
             std::size_t size = 0;
             if (context.NeedType ()) {
-                DynamicCreatable::TypeDictionary::SharedPtr dictionary = GetTypeDictionary ();
+                DynamicCreatable::TypeDictionary *dictionary = GetTypeDictionary ();
                 if (dictionary != nullptr) {
                     DynamicCreatable::TypeDictionary::IdType id =
                         dictionary->GetOrCreateTypeId (header.type);
@@ -658,7 +658,7 @@ namespace thekogans {
 
         Serializer &Serializer::operator << (const SerializableHeader &header) {
             if (context.NeedType ()) {
-                DynamicCreatable::TypeDictionary::SharedPtr dictionary = GetTypeDictionary ();
+                DynamicCreatable::TypeDictionary *dictionary = GetTypeDictionary ();
                 if (dictionary != nullptr) {
                     *this << dictionary->GetOrCreateTypeId (header.type);
                 }
@@ -677,7 +677,7 @@ namespace thekogans {
 
         Serializer &Serializer::operator >> (SerializableHeader &header) {
             if (context.NeedType ()) {
-                DynamicCreatable::TypeDictionary::SharedPtr dictionary = GetTypeDictionary ();
+                DynamicCreatable::TypeDictionary *dictionary = GetTypeDictionary ();
                 if (dictionary != nullptr) {
                     DynamicCreatable::TypeDictionary::IdType id;
                     *this >> id;

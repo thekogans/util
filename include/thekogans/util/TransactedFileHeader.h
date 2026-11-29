@@ -33,6 +33,10 @@ struct _LIB_THEKOGANS_UTIL_DECL Header :
     static constexpr ui32 FLAGS_SECURE = 1;
 
 private:
+    ui8 bitsPerSegment{0};
+    ui8 bitsPerLevel{0};
+    ui8 bitsPerPage{0};
+    ui8 bitsPerAddress{0};
     /// \brief
     /// Heap flags.
     Flags32 flags{0};
@@ -48,13 +52,33 @@ public:
     /// The size of the header on disk.
     static constexpr std::size_t SIZE =
         UI32_SIZE +       // magic
+        UI8_SIZE +        // bitsPerSegment
+        UI8_SIZE +        // bitsPerLevel
+        UI8_SIZE +        // bitsPerPage
+        UI8_SIZE +        // bitsPerAddress
         UI32_SIZE +       // flags
         AddressTypeSize + // dictionaryOffset
         AddressTypeSize + // allocatorOffset
         AddressTypeSize;  // regisryOffset
 
-    Header (bool secure = false) :
+    Header (
+        std::size_t bitsPerSegment_ = 0,
+        std::size_t bitsPerLevel_ = 0,
+        std::size_t bitsPerPage_ = 0,
+        std::size_t bitsPerAddress_ = 0,
+        bool secure = false) :
+        bitsPerSegment (static_cast<ui8> (bitsPerSegment_)),
+        bitsPerLevel (static_cast<ui8> (bitsPerLevel_)),
+        bitsPerPage (static_cast<ui8> (bitsPerPage_)),
+        bitsPerAddress (static_cast<ui8> (bitsPerAddress_)),
         flags (secure ? FLAGS_SECURE : 0) {}
+
+    static void GetPageMapParameters (
+        const std::string &path,
+        ui8 &bitsPerSegment,
+        ui8 &bitsPerLevel,
+        ui8 &bitsPerPage,
+        ui8 &bitsPerAddress);
 
     /// \brief
     /// Return true if secure.
