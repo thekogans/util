@@ -24,6 +24,40 @@ namespace thekogans {
         THEKOGANS_UTIL_IMPLEMENT_TRANSACTED_FILE_OBJECT (
             thekogans::util::TransactedFile::Header, 1, TransactedFile::Header::SIZE)
 
+        void TransactedFile::Header::GetPageMapParameters (
+                const std::string &path,
+                ui8 &bitsPerSegment,
+                ui8 &bitsPerLevel,
+                ui8 &bitsPerPage,
+                ui8 &bitsPerAddress) {
+            ReadOnlyFile file (HostEndian, path);
+            ui32 magic = 0;
+            file >> magic;
+            if (THEKOGANS_UTIL_LIKELY (magic == MAGIC32)) {
+                // File is host endian.
+            }
+            else if (ByteSwap<GuestEndian, HostEndian> (magic) == MAGIC32) {
+                // File is guest endian.
+                file.endianness = GuestEndian;
+            }
+            else {
+                THEKOGANS_UTIL_THROW_STRING_EXCEPTION ("Corrupt TransactedFile %s", path.c_str ());
+            }
+            file.Seek (Header::BLOCK_OFFSET, SEEK_SET);
+            file >> magic;
+            if (THEKOGANS_UTIL_LIKELY (magic == Object::MAGIC)) {
+                SerializableHeader header;
+                file >> header;
+                if (THEKOGANS_UTIL_LIKELY (header.WeakCompare ({Header::TYPE, Header::VERSION}))) {
+                    Object::Token token;
+                    file >> token >> magic;
+                    if (THEKOGANS_UTIL_LIKELY (mahic == MAGIC32)) {
+                        file >> bitsPerSegment >> bitsPerLevel >> bitsPerPage >> bitsPerAddress;
+                    }
+                }
+            }
+        }
+
         void TransactedFile::Header::Read (Serializer &serializer) {
             ui32 magic;
             serializer >> magic;
@@ -50,7 +84,8 @@ namespace thekogans {
                     }
                     file->registry.Reset ();
                 }
-                serializer >> flags >> dictionaryOffset >> allocatorOffset >> registryOffset;
+                serializer >> bitsPerSegment >> bitsPerLevel >> bitsPerPage >> bitsPerAddress >>
+                    flags >> dictionaryOffset >> allocatorOffset >> registryOffset;
                 file->dictionary.Reset (new TransactedFileTypeDictionary);
                 {
                     ObjectRange dictionaryRange (file, dictionaryOffset);
@@ -104,7 +139,8 @@ namespace thekogans {
                     registryOffset = object->GetOffset ();
                 }
             }
-            serializer << MAGIC32 << flags << dictionaryOffset << allocatorOffset << registryOffset;
+            serializer << MAGIC32 << bitsPerSegment << bitsPerLevel << bitsPerPage << bitsPerAddress <<
+                flags << dictionaryOffset << allocatorOffset << registryOffset;
         }
 
         void TransactedFile::Header::Init (

@@ -168,21 +168,20 @@ namespace thekogans {
             transaction.Commit ();
         }
 
-        TransactedFile::SharedPtr TransactedFile::Open (
-                const std::string &path,
-                std::size_t bitsPerSegment,
-                std::size_t bitsPerLevel,
-                std::size_t bitsPerPage,
-                std::size_t bitsPerAddress) {
+        TransactedFile::SharedPtr TransactedFile::Open (const std::string &path) {
             if (Path (path).Exists ()) {
                 Transaction::CommitLog (path);
-                return SharedPtr (
-                    new TransactedFile (
-                        path,
-                        bitsPerSegment,
-                        bitsPerLevel,
-                        bitsPerPage,
-                        bitsPerAddress));
+                ui8 bitsPerSegment{0};
+                ui8 bitsPerLevel{0};
+                ui8 bitsPerPage{0};
+                ui8 bitsPerAddress{0};
+                Header::GetPageMapParameters (
+                    path,
+                    bitsPerSegment,
+                    bitsPerLevel,
+                    bitsPerPage,
+                    bitsPerAddress);
+                return new TransactedFile (path, bitsPerSegment, bitsPerLevel, bitsPerPage, bitsPerAddress);
             }
             return nullptr;
         }
@@ -207,19 +206,8 @@ namespace thekogans {
             if (Path (logPath).Exists ()) {
                 File::Delete (logPath);
             }
-            return SharedPtr (
-                new TransactedFile (
-                    endianness,
-                    path,
-                    secure,
-                    dictionary,
-                    allocator,
-                    registry,
-                    exists && overwrite,
-                    bitsPerSegment,
-                    bitsPerLevel,
-                    bitsPerPage,
-                    bitsPerAddress));
+            return new TransactedFile (endianness, path, secure, dictionary, allocator, registry,
+                exists && overwrite, bitsPerSegment, bitsPerLevel, bitsPerPage, bitsPerAddress);
         }
 
     } // namespace util

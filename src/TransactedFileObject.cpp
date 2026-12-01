@@ -149,7 +149,7 @@ namespace thekogans {
                     Range range (file, 0, 0);
                     size = Size (range);
                     SerializableHeader header{Type (), Version (), size};
-                    objectSize = UI32_SIZE + file->Size (header) + size;
+                    objectSize = UI32_SIZE + range.Size (header) + size;
                 }
                 bool needsRealloc = true;
                 if (THEKOGANS_UTIL_LIKELY (offset != 0)) {

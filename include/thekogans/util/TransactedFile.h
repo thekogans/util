@@ -54,7 +54,7 @@ namespace thekogans {
             /// \param[in] phase Transaction phase.
             virtual void OnTransactedFileTransactionCommit (
                 TransactedFile */*file*/,
-                int phase) noexcept {}
+                int /*phase*/) noexcept {}
             /// \brief
             /// Transaction is aborting.
             /// \param[in] file TransactedFile abortig the transaction.
@@ -68,7 +68,7 @@ namespace thekogans {
             // Broadcast for terminal file destructions
             virtual void OnTransactedFileOffsetDestroyed (
                 TransactedFile */*file*/,
-                PageMap64::AddressType offset) noexcept {}
+                PageMap64::AddressType /*offset*/) noexcept {}
         };
 
     #if defined (THEKOGANS_UTIL_TYPE_Static)
@@ -211,12 +211,7 @@ namespace thekogans {
             /// Open the file.
             /// \param[in] path Path to file to open.
             /// \return Open file pointer.
-            static SharedPtr Open (
-                const std::string &path,
-                std::size_t bitsPerSegment = 32,
-                std::size_t bitsPerLevel = 8,
-                std::size_t bitsPerPage = 20,
-                std::size_t bitsPerAddress = BitWidth<AddressType>::value);
+            static SharedPtr Open (const std::string &path);
             /// \brief
             /// Create the file.
             /// \param[in] endianness File endianness.
@@ -288,20 +283,20 @@ namespace thekogans {
                 return header->IsSecure ();
             }
 
-            virtual DynamicCreatable::TypeDictionary::SharedPtr GetTypeDictionary () const override {
-                return dictionary;
+            virtual DynamicCreatable::TypeDictionary *GetTypeDictionary () const override {
+                return dictionary.Get ();
             }
             /// \brief
             /// Return the \see{Allocator} attached to this file.
             /// \return allocator.
-            inline Allocator::SharedPtr GetAllocator () const {
-                return allocator;
+            inline Allocator *GetAllocator () const {
+                return allocator.Get ();
             }
             /// \brief
             /// Return the \see{Registry} attached to this file.
             /// \return registry.
-            inline Registry::SharedPtr GetRegistry () const {
-                return registry;
+            inline Registry *GetRegistry () const {
+                return registry.Get ();
             }
 
             inline int GetTransactionPhase () const {
