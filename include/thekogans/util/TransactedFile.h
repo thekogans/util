@@ -54,7 +54,7 @@ namespace thekogans {
             /// \param[in] phase Transaction phase.
             virtual void OnTransactedFileTransactionCommit (
                 TransactedFile */*file*/,
-                int phase) noexcept {}
+                int /*phase*/) noexcept {}
             /// \brief
             /// Transaction is aborting.
             /// \param[in] file TransactedFile abortig the transaction.
@@ -68,7 +68,7 @@ namespace thekogans {
             // Broadcast for terminal file destructions
             virtual void OnTransactedFileOffsetDestroyed (
                 TransactedFile */*file*/,
-                PageMap64::AddressType offset) noexcept {}
+                PageMap64::AddressType /*offset*/) noexcept {}
         };
 
     #if defined (THEKOGANS_UTIL_TYPE_Static)

@@ -14,12 +14,21 @@ namespace thekogans {
 
         THEKOGANS_UTIL_IMPLEMENT_TRANSACTED_FILE_OBJECT (thekogans::util::TransactedFileObjectRegistry, 1, 0)
 
-        Serializer &operator >> (Serializer &serializer, Entry &entry) {
+        Serializer &operator >> (Serializer &serializer, TransactedFileObjectRegistry::Header &header) {
+            return serializer;
+        }
+
+        Serializer &operator << (Serializer &serializer, const TransactedFileObjectRegistry::Header &header) {
+            return serializer;
+        }
+
+        Serializer &operator >> (Serializer &serializer, TransactedFileObjectRegistry::Entry &entry) {
+
             serializer >> references > generation >> offset >> next;
             return serializer;
         }
 
-        Serializer &operator << (Serializer &serializer, const Entry &entry) {
+        Serializer &operator << (Serializer &serializer, const TransactedFileObjectRegistry::Entry &entry) {
             serializer << references << generation << offset << next;
             return serializer;
         }
@@ -47,63 +56,61 @@ namespace thekogans {
                 Token::IndexType baseIndex,
                 TransactedFile::AddressType offset_ = 0) :
                 offset (offset_),
-                slots (new Slot[SLAB_SIZE]) {
+                slots (new Slot[slotsPerSlab]) {
             if (offset != 0) {
                 TransactedFile::BlockRange tange (file, offset);
-                for (Token::IndexType i = 0; i < SLAB_SIZE; ++i) {
+                for (Token::IndexType i = 0; i < slotsPerSlab; ++i) {
                     range >> slots[i];
                     slots[i].index = baseIndex + i;
                 }
             }
             else {
-                for (Token::IndexType i = 0; i < SLAB_SIZE; ++i) {
+                for (Token::IndexType i = 0; i < slotsPerSlab; ++i) {
                     slots[i].index = baseIndex + i;
                 }
             }
         }
 
-        TransactedFileObjectRegistry::Slab *TransactedFileObjectRegistry::GetOrFaultSlab (std::size_t slabIndex) noexcept {
-            if (slabIndex >= MAX_SLABS) {
-                return nullptr;
-            }
-            Slab *slab = slabs_[slabIndex].load (std::memory_order_acquire);
-            if (slab != nullptr) {
+        TransactedFileObjectRegistry::Slab *TransactedFileObjectRegistry::GetSlab (std::size_t slabIndex) noexcept {
+            if (THEKOGANS_UTIL_LIKELY (slabIndex < header.maxSlabs)) {
+                Slab *slab = slabs_[slabIndex].load (std::memory_order_acquire);
+                if (THEKOGANS_UTIL_UNLIKELY (slab == nullptr)) {
+                    LockGuard<SpinLock> guard (spinLock_);
+                    slab = slabs_[slabIndex].load (std::memory_order_relaxed);
+                    if (THEKOGANS_UTIL_LIKELY (slab == nullptr)) {
+                        Slab *slab = new Slab (file, header.slabs[slabIndex], slabIndex << slabShift);
+                        slabs_[slabIndex].store (slab, std::memory_order_release);
+                        if (THEKOGANS_UTIL_UNLIKELY (slab->offset == 0)) {
+                            // FIXME: think about forming a dirty slab chain like with slots.
+                            SetDirty ();
+                        }
+                    }
+                }
                 return slab;
             }
-            LockGuard<Mutex> guard (slabGrowMutex_);
-            slab = slabs_[slabIndex].load (std::memory_order_relaxed);
-            if (slab == nullptr) {
-                Slab *newSlab = new Slab (slabIndex << SLAB_SHIFT, header.slabs[slabIndex]);
-                slabs_[slabIndex].store (newSlab, std::memory_order_release);
-                slab = newSlab;
-                if (slab->offset == 0) {
-                    // FIXME: think about forming a dirty slab chain like with slots.
-                    SetDirty ();
-                }
-            }
-            return slab;
+            return nullptr;
         }
 
-        TransactedFileObjectRegistry::Slot *TransactedFileObjectRegistry::GetSlotByIndex (Token::IndexType index) noexcept {
-            if (index == Token::BAD_INDEX) {
-                return nullptr;
+        TransactedFileObjectRegistry::Slot *TransactedFileObjectRegistry::GetSlot (Token::IndexType slotIndex) noexcept {
+            if (THEKOGANS_UTIL_LIKELY (slotIndex != 0)) {
+                Slab *slab = GetSlab (slotIndexindex >> slabShift);
+                return slab != nullptr ? &slab->slots[slotIndex & slabMask] : nullptr;
             }
-            Slab *slab = GetOrFaultSlab (index >> SLAB_SHIFT);
-            return slab != nullptr ? &slab->slots[index & SLAB_MASK] : nullptr;
+            return nullptr;
         }
 
         TransactedFileObjectRegistry::Slot *TransactedFileObjectRegistry::AllocSlot () noexcept {
-            std::uint64_t head = freeListHead_.load (std::memory_order_acquire);
+            ui64 head = freeSlotHead_.load (std::memory_order_acquire);
             while (true) {
-                Token::IndexType index = UnpackIndex (head);
-                if (index == Token::BAD_INDEX) {
+                ui32 index = Token::GetIndex (head);
+                if (index == 0) {
                     break;
                 }
-                std::uint32_t tag = UnpackTag (head);
-                Slot *slot = GetSlotByIndex (index);
+                ui32 generation = Token::GetGeneration (head);
+                Slot *slot = GetSlot (index);
                 Token::IndexType next = slot->freeNext.load (std::memory_order_relaxed);
-                std::uint64_t desired = PackHead (next, tag + 1);
-                if (freeListHead_.compare_exchange_weak (
+                Token::ValueType desired = Token::MakeValue (next, generation + 1);
+                if (freeSlotHead_.compare_exchange_weak (
                         head, desired,
                         std::memory_order_acq_rel,
                         std::memory_order_acquire)) {
@@ -112,22 +119,22 @@ namespace thekogans {
                 }
             }
             Token::IndexType index = slotCount_.fetch_add (1, std::memory_order_relaxed);
-            return GetSlotByIndex (index);
+            return GetSlot (index);
         }
 
         bool TransactedFileObjectRegistry::FreeSlot (Slot *slot) noexcept {
-            slot->entry.references = 0;
-            slot->entry.offset = 0;
+            slot->references = 0;
+            slot->offset = 0;
             ++slot->generation;
             slot->object.Reset ();
             MarkSlotDirty (slot);
-            std::uint64_t head = freeListHead_.load (std::memory_order_acquire);
+            Token::ValueType head = freeSlotHead_.load (std::memory_order_acquire);
             while (true) {
-                Token::IndexType currentHead = UnpackIndex (head);
-                std::uint32_t tag = UnpackTag (head);
+                Token::IndexType currentHead = Token::GetIndex (head);
+                Token::GenerationType generation = Token::GetGeneration (head);
                 slot->freeNext.store (currentHead, std::memory_order_relaxed);
-                std::uint64_t desired = PackHead (index, tag + 1);
-                if (freeListHead_.compare_exchange _weak (
+                Token::ValueType desired = Token::MakeValue (index, generation + 1);
+                if (freeSlotHead_.compare_exchange _weak (
                         head, desired,
                         std::memory_order_acq_rel,
                         std::memory_order_acquire)) {
@@ -138,20 +145,22 @@ namespace thekogans {
 
         void TransactedFileObjectRegistry::MarkSlotDirty (Slot *slot) noexcept {
             if (!slot->dirty.exchange (true, std::memory_order_acq_rel)) {
-                Slot *head = dirtyListHead_.load (std::memory_order_relaxed);
+                Slot *head = dirtySlotHead_.load (std::memory_order_relaxed);
                 do {
                     slot->dirtyNext = head;
-                } while (!dirtyListHead_.compare_exchange_weak (
+                } while (!dirtySlotHead_.compare_exchange_weak (
                         head, slot,
                         std::memory_order_release,
                         std::memory_order_relaxed));
+                ++dirtySlotCount_;
                 SetDirty ();
             }
         }
 
         void TransactedFileObjectRegistry::GetDirtySlots (std::vector<Slot *> &slots) {
             slots.clear ();
-            Slot *curr = dirtyListHead_.exchange (nullptr, std::memory_order_acquire);
+            slots.reserve (dirtySlotCount_.exchange (0, std::memory_order_acq_rel));
+            Slot *curr = dirtySlotHead_.exchange (nullptr, std::memory_order_acquire);
             while (curr != nullptr) {
                 scratch.push_back (DirtySlot{curr->index, curr});
                 Slot *next = curr->dirtyNext;
@@ -159,8 +168,8 @@ namespace thekogans {
                 curr->dirtyNext = nullptr;
                 curr = next;
             }
-            std::sort(scratch.begin(), scratch.end(),
-                [](const DirtyItem &a, const DirtyItem &b) noexcept {
+            std::sort (scratch.begin (), scratch.end (),
+                [] (const DirtyItem &a, const DirtyItem &b) noexcept {
                     return a.index < b.index;
                 });
         }
@@ -171,7 +180,7 @@ namespace thekogans {
             }
         }
 
-        TransactedFileObjectRegistry::Token::ValueType TransactedFileObjectRegistry::AddObject (TransactedFile::Object *object) {
+        void TransactedFileObjectRegistry::AddObject (TransactedFile::Object::SharedPtr object) {
             if (THEKOGANS_UTIL_UNLIKELY (object == nullptr)) {
                 return Token::BAD_VALUE;
             }
@@ -183,14 +192,12 @@ namespace thekogans {
             }
             Slot *slot = AllocSlot ();
             if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
-                LockGuard<SpinLock> guard (slot->spinLock);
-                slot->entry.offset = object->GetOffset ();
+                slot->offset = object->GetOffset ();
                 slot->object.Reset (object);
-                object->Producer<TransactedFile::ObjectEvents>::Subscribe (*this);
                 MarkSlotDirty (slot);
-                return Token::MakeValue (slot->index, slot->entry.generation);
+                object->token = Token::MakeValue (slot->index, slot->generation);
+                object->Producer<TransactedFile::ObjectEvents>::Subscribe (*this);
             }
-            return Token::BAD_VALUE;
         }
 
         void TransactedFileObjectRegistry::AddObjectReference (Token::ValueType value) {
@@ -201,11 +208,11 @@ namespace thekogans {
                         "called during transaction in progress and allocation phases (%s).",
                         TransactedFile::Transaction::phaseName[file->GetTransactionPhase ()]);
                 }
-                Slot *slot = GetSlotByIndex (Token::GetIndex (value));
+                Slot *slot = GetSlot (Token::GetIndex (value));
                 if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
                     LockGuard<SpinLock> guard (slot->spinLock);
-                    if (THEKOGANS_UTIL_LIKELY (slot->entry.generation == Token::GetGeneration (value))) {
-                        ++slot->entry.references.shared;
+                    if (THEKOGANS_UTIL_LIKELY (slot->generation == Token::GetGeneration (value))) {
+                        ++slot->references;
                         MarkSlotDirty (slot);
                     }
                 }
@@ -221,18 +228,18 @@ namespace thekogans {
                         TransactedFile::Transaction::phaseName[file->GetTransactionPhase ()]);
                 }
                 TransactedFile::AddressType offset{0};
-                Slot *slot = GetSlotByIndex (Token::GetIndex (value));
+                Slot *slot = GetSlot (Token::GetIndex (value));
                 if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
                     LockGuard<SpinLock> guard (slot->spinLock);
-                    if (THEKOGANS_UTIL_LIKELY (slot->entry.generation == Token::GetGeneration (value))) {
-                        THEKOGANS_UTIL_ASSERT (slot->entry.reference > 0, "Underflow in ReleaseReference.");
-                        if (--slot->entry.reference == 0) {
-                            offset = slot->entry.offset;
+                    if (THEKOGANS_UTIL_LIKELY (slot->generation == Token::GetGeneration (value))) {
+                        THEKOGANS_UTIL_ASSERT (slot->references > 0, "Underflow in ReleaseReference.");
+                        if (--slot->references == 0) {
+                            offset = slot->offset;
                             FreeSlot (slot);
                         }
                     }
                 }
-                if (offset != 0) {
+                if (THEKOGANS_UTIL_UNLIKELY (offset != 0)) {
                     TransactedFile::Object::DestroyObject (file, offset);
                 }
             }
@@ -240,12 +247,14 @@ namespace thekogans {
 
         // Serializable
         std::size_t TransactedFileObjectRegistry::Size (Serializer &serializer) noexcept {
+            return header.Size ();
         }
 
         void TransactedFileObjectRegistry::Read (Serializer &serializer) {
         }
 
         void TransactedFileObjectRegistry::Write (Serializer &serializer) {
+            serializer << MAGIC32 << header;
         }
 
         // TransactedFile::Object
@@ -254,12 +263,19 @@ namespace thekogans {
                 TransactedFile::AddressType offset) {
             if (THEKOGANS_UTIL_LIKELY (file != nullptr && offset != 0)) {
                 TransactedFile::ObjectRange range (file, offset);
-                Header hdr;
-                range >> hdr;
-                if (hdr.entriesOffset != 0) {
-                    FreeObject (file, hdr.entriesOffset);
+                if (THEKOGANS_UTIL_LIKELY (range.context.WeakCompare ({TYPE, VERSION}))) {
+                    ui32 magic;
+                    range >> magic;
+                    if (THEKOGANS_UTIL_LIKELY (magic == MAGIC32)) {
+                        Header header;
+                        range >> header;
+                        TransactedFile::Allocator *allocator = file->GetAllocator ();
+                        for (std::size_t i = 0; i < header.slabCount; ++i) {
+                            allocator->Free (header.slabs[i]);
+                        }
+                    }
+                    TransactedFile::Object::FreeObject (file, offset);
                 }
-                TransactedFile::Object::FreeObject (file, offset);
             }
         }
 
@@ -281,17 +297,15 @@ namespace thekogans {
         }
 
         // Subscriber<TransactedFileObjectEvents>
-        void TransactedFileObjectRegistry::OnTransactedFileObjectAllocBlock (TransactedFile::Object::SharedPtr object) noexcept {
-            if (object != nullptr) {
-                Token::ValueType token = object->GetToken ();
-                if (token != Token::BAD_VALUE) {
-                    Slot *slot = GetSlotByIndex (Token::GetIndex (token));
-                    if (slot != nullptr) {
-                        LockGuard<SpinLock> guard (slot->spinLock);
-                        if (slot->entry.counter == Token::GetGeneration (token)) {
-                            slot->entry.offset = object->GetOffset ();
-                            MarkSlotDirty (slot);
-                        }
+        void TransactedFileObjectRegistry::OnTransactedFileObjectAllocBlock (
+                TransactedFile::Object::SharedPtr object) noexcept {
+            if (THEKOGANS_UTIL_LIKELY (object != nullptr && object->token != Token::BAD_VALUE)) {
+                Slot *slot = GetSlot (Token::GetIndex (object->token));
+                if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
+                    LockGuard<SpinLock> guard (slot->spinLock);
+                    if (THEKOGANS_UTIL_LIKELY (slot->generation == Token::GetGeneration (object->token))) {
+                        slot->offset = object->GetOffset ();
+                        MarkSlotDirty (slot);
                     }
                 }
             }

@@ -471,7 +471,7 @@ namespace thekogans {
                                 Node::FreeObject (file, entry.rightOffset);
                             }
                         }
-                        FreeNode (file, offset);
+                        Object::FreeObject (file, offset);
                     }
                     else {
                         THEKOGANS_UTIL_THROW_STRING_EXCEPTION (

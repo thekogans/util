@@ -48,6 +48,7 @@ struct _LIB_THEKOGANS_UTIL_DECL ObjectEvents {
 };
 
 struct ObjectRange;
+struct TransactedFileObjectRegistry;
 
 /// \struct TransactedFile::Object TransactedFileObject.h thekogans/util/TransactedFileObject.h
 ///
@@ -65,6 +66,15 @@ struct _LIB_THEKOGANS_UTIL_DECL Object :
 
     static constexpr ui32 MAGIC = 0x4F424A21; // 'OBJ!'
 
+    struct Token {
+        SizeT index{0};
+        SizeT generation{0};
+
+        inline std::size_t Size () const noexcept {
+            return index.Size () + generation.Size ();
+        }
+    };
+
 protected:
     /// \brief
     /// \see{TransactedFile} whose \see{TransactedFileTransactionEvents}
@@ -73,10 +83,12 @@ protected:
     /// \brief
     /// Our address inside the \see{TransactedFile}.
     AddressType offset{0};
+    Token token;
     std::size_t size{0};
     bool destroyed{false};
 
     friend struct ObjectRange;
+    friend struct TransactedFileObjectRegistry;
 
 public:
     //                         |       init       |
@@ -156,6 +168,13 @@ public:
         return offset;
     }
 
+    inline Token GetToken () const {
+        return token;
+    }
+    inline void SetToken (Token::ValueType token_) {
+        token = token_;
+    }
+
     inline bool IsDestroyed () const {
         return destroyed;
     }
@@ -219,9 +238,10 @@ protected:
     virtual void OnTransactedFileTransactionAbort (
         TransactedFile */*file*/) noexcept override;
 
-    virtual void OnTransactedFileOffsetDestroyed (
+    virtual void OnTransactedFileObjectDestroyed (
             TransactedFile */*file*/,
-            AddressType offset_) noexcept override {
+            AddressType offset_,
+            Token /*token*/) noexcept override {
         if (offset == offset_) {
             SetDestroyed ();
         }
@@ -229,6 +249,8 @@ protected:
 };
 
 struct _LIB_THEKOGANS_UTIL_DECL ObjectRange : public BlockRange {
+    Object::Token token;
+
     /// \brief
     /// ctor. Reading.
     /// \param[in] file \see{TransactedFile} where the objects lives.

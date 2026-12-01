@@ -29,6 +29,14 @@
 namespace thekogans {
     namespace util {
 
+        inline Serializer &operator >> (Serializer &serializer, Object::Token &token) {
+            serializer >> token.index >> token.generation;
+        }
+
+        inline Serializer &operator << (Serializer &serializer, const Object::Token &token) {
+            serializer << token.index << token.generation;
+        }
+
         THEKOGANS_UTIL_IMPLEMENT_DYNAMIC_CREATABLE_ABSTRACT_BASE (thekogans::util::TransactedFile::Object)
 
     #if defined (THEKOGANS_UTIL_TYPE_Static)
@@ -62,6 +70,13 @@ namespace thekogans {
                 DeleterMapType::const_iterator it = GetDeleters ().find (range.context.type);
                 if (THEKOGANS_UTIL_LIKELY (it != GetDeleters ().end ())) {
                     it->second (file, offset);
+                    file->Producer<TransactedFileStructureEvents>::Produce (
+                        std::bind (
+                            &TransactedFileStructureEvents::OnTransactedFileObjectDestroyed,
+                            std::placeholders::_1,
+                            file,
+                            offset,
+                            range.token));
                 }
                 else {
                     THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
@@ -81,12 +96,6 @@ namespace thekogans {
                         TransactedFile::Transaction::phaseName[file->GetTransactionPhase ()]);
                 }
                 file->GetAllocator ()->Free (offset);
-                file->Producer<TransactedFileStructureEvents>::Produce (
-                    std::bind (
-                        &TransactedFileStructureEvents::OnTransactedFileOffsetDestroyed,
-                        std::placeholders::_1,
-                        file,
-                        offset));
             }
         }
 
@@ -102,6 +111,7 @@ namespace thekogans {
                 file->Producer<TransactedFileStructureEvents>::Unsubscribe (*this);
             }
             offset = 0;
+            tpoken = Token{};
             size = 0;
             destroyed = true;
         }
@@ -149,7 +159,8 @@ namespace thekogans {
                     Range range (file, 0, 0);
                     size = Size (range);
                     SerializableHeader header{Type (), Version (), size};
-                    objectSize = UI32_SIZE + file->Size (header) + size;
+                              // magic       header                token           object
+                    objectSize = UI32_SIZE + range.Size (header) + token.Size () + size;
                 }
                 bool needsRealloc = true;
                 if (THEKOGANS_UTIL_LIKELY (offset != 0)) {
@@ -221,6 +232,7 @@ namespace thekogans {
             if (THEKOGANS_UTIL_LIKELY (file != nullptr && offset != 0)) {
                 ObjectRange range (file, offset);
                 if (THEKOGANS_UTIL_LIKELY (range.context.WeakCompare (SerializableHeader{Type (), Version ()}))) {
+                    token = range.token;
                     size = range.context.size;
                     Read (range);
                 }
@@ -336,6 +348,7 @@ namespace thekogans {
                         "Invalid TransactedFile::Object size for type %s @" THEKOGANS_UTIL_UI64_FORMAT,
                         context.type.c_str (), offset);
                 }
+                *this >> token;
             }
             else if (THEKOGANS_UTIL_LIKELY (!nothrow)) {
                 THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
@@ -351,7 +364,7 @@ namespace thekogans {
                 util::Allocator::SharedPtr allocator) :
                 BlockRange (file, offset, false, allocator) {
             SerializableHeader header{object.Type (), object.Version (), object.size};
-            *this << Object::MAGIC << header;
+            *this << Object::MAGIC << header << object.token;
             context = header;
         }
 

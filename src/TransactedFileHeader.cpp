@@ -30,11 +30,32 @@ namespace thekogans {
                 ui8 &bitsPerLevel,
                 ui8 &bitsPerPage,
                 ui8 &bitsPerAddress) {
-            // FIXME: digout the real params.
-            bitsPerSegment = 32;
-            bitsPerLevel = 8;
-            bitsPerPage = 20;
-            bitsPerAddress = 32;
+            ReadOnlyFile file (HostEndian, path);
+            ui32 magic = 0;
+            file >> magic;
+            if (THEKOGANS_UTIL_LIKELY (magic == MAGIC32)) {
+                // File is host endian.
+            }
+            else if (ByteSwap<GuestEndian, HostEndian> (magic) == MAGIC32) {
+                // File is guest endian.
+                file.endianness = GuestEndian;
+            }
+            else {
+                THEKOGANS_UTIL_THROW_STRING_EXCEPTION ("Corrupt TransactedFile %s", path.c_str ());
+            }
+            file.Seek (Header::BLOCK_OFFSET, SEEK_SET);
+            file >> magic;
+            if (THEKOGANS_UTIL_LIKELY (magic == Object::MAGIC)) {
+                SerializableHeader header;
+                file >> header;
+                if (THEKOGANS_UTIL_LIKELY (header.WeakCompare ({Header::TYPE, Header::VERSION}))) {
+                    Object::Token token;
+                    file >> token >> magic;
+                    if (THEKOGANS_UTIL_LIKELY (mahic == MAGIC32)) {
+                        file >> bitsPerSegment >> bitsPerLevel >> bitsPerPage >> bitsPerAddress;
+                    }
+                }
+            }
         }
 
         void TransactedFile::Header::Read (Serializer &serializer) {
