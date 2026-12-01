@@ -96,7 +96,7 @@ void RunHeapWalkerReferenceCorruptionTests (const std::string &baseDir) {
             true);
         {
             TransactedFile::Transaction tx (file.Get ());
-            TransactedFileBTreeRegistry::SharedPtr reg = file->GetRegistry ();
+            TransactedFile::Registry *reg = file->GetRegistry ();
             TransactedFileBTree::SharedPtr treeA = TransactedFile::Object::Create<TransactedFileBTree> (
                 file.Get (), 0, StringKey::GetContext (), SerializableHeader (), true);
             reg->InsertValue ("treeA", treeA);
@@ -180,7 +180,7 @@ void RunHeapWalkerReferenceCorruptionTests (const std::string &baseDir) {
             new TransactedFileBTreeAllocator,
             new TransactedFileBTreeRegistry,
             true);
-        TransactedFileBTreeRegistry::SharedPtr reg = file->GetRegistry ();
+        TransactedFile::Registry *reg = file->GetRegistry ();
         {
             TransactedFile::Transaction tx (file.Get ());
             TransactedFileBTree::SharedPtr treeA = TransactedFile::Object::Create<TransactedFileBTree> (
@@ -211,7 +211,7 @@ void RunHeapWalkerReferenceCorruptionTests (const std::string &baseDir) {
             new TransactedFileBTreeAllocator,
             new TransactedFileBTreeRegistry,
             true);
-        TransactedFileBTreeRegistry::SharedPtr reg = file->GetRegistry ();
+        TransactedFile::Registry *reg = file->GetRegistry ();
         {
             TransactedFile::Transaction tx (file.Get ());
             StringObject::SharedPtr string = TransactedFile::Object::Create<StringObject> (

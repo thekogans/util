@@ -492,7 +492,8 @@ namespace thekogans {
                         "only be called durring transaction in progress and allocation phases (%s).",
                         TransactedFile::Transaction::phaseName[file->GetTransactionPhase ()]);
                 }
-                TransactedFileBTreeAllocator::SharedPtr allocator = file->GetAllocator ();
+                TransactedFileBTreeAllocator *allocator =
+                    dynamic_cast<TransactedFileBTreeAllocator *> (file->GetAllocator ());
                 assert (allocator != nullptr);
                 allocator->FreeNode (offset);
                 file->Producer<TransactedFileStructureEvents>::Produce (

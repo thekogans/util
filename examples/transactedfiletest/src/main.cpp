@@ -187,7 +187,7 @@ void RunAllocatorTest (const std::string &dbPath) {
     }
     {
         TransactedFile::SharedPtr file = TransactedFile::Open (dbPath);
-        TransactedFileBTreeAllocator::SharedPtr allocator = file->GetAllocator ();
+        TransactedFile::Allocator *allocator = file->GetAllocator ();
         const std::size_t pageSize = file->GetPageSize ();
         const std::size_t pageMask = file->GetPageMask ();
         const std::size_t overhead = TransactedFile::Block::SIZE;
@@ -343,7 +343,7 @@ void RunAllocatorTest (const std::string &dbPath) {
     }
     {
         TransactedFile::SharedPtr file = TransactedFile::Open (dbPath);
-        TransactedFileBTreeAllocator::SharedPtr allocator = file->GetAllocator ();
+        TransactedFile::Allocator *allocator = file->GetAllocator ();
         TransactedFile::AddressType offset_a0;
         TransactedFile::AddressType offset_a2;
         TransactedFile::AddressType offset_a3;
@@ -552,6 +552,8 @@ void RunMultiThreadedTortureTest (const std::string &dbPath) {
 
     for (std::size_t cycle = 0; cycle < NUM_CYCLES; ++cycle) {
         TransactedFile::SharedPtr file = TransactedFile::Open (dbPath);
+        TransactedFile::Registry *registry = file->GetRegistry ();
+
         TransactedFile::Transaction transaction (file.Get ());
 
         std::vector<std::thread> workers;
@@ -577,19 +579,19 @@ void RunMultiThreadedTortureTest (const std::string &dbPath) {
                         std::string payload (32 + (rng () % 512), static_cast<char> ('A' + (t % 26)));
                         auto obj = TransactedFile::Object::Create<StringObject> (file.Get (), 0, payload);
                         std::lock_guard<std::mutex> lock (oracleMutex);
-                        if (file->GetRegistry ()->InsertValue (key, obj)) {
+                        if (registry->InsertValue (key, obj)) {
                             cycleState[key] = payload;
                         }
                     }
                     else if (action < 8) {
                         // Concurrent Read
-                        auto obj = file->GetRegistry ()->GetValue (key);
+                        auto obj = registry->GetValue (key);
                         // Validate object integrity if non-null
                     }
                     else {
                         // Remove
                         std::lock_guard<std::mutex> lock (oracleMutex);
-                        file->GetRegistry ()->RemoveValue (key);
+                        registry->RemoveValue (key);
                         cycleState.erase (key);
                     }
                 }
@@ -611,12 +613,12 @@ void RunMultiThreadedTortureTest (const std::string &dbPath) {
 
     // Cold reopen & full verification against expectedState
     TransactedFile::SharedPtr verifyFile = TransactedFile::Open (dbPath);
-    TransactedFileBTree::SharedPtr registry = verifyFile->GetRegistry ();
-    for (TransactedFileBTree::Iterator it = registry->FindFirst (); !it.IsFinished (); it.Next ()) {
-        TransactedFileBTree::Key::SharedPtr key = it.GetKey ();
-        Serializable::SharedPtr value = it.GetValue ();
-        std::cout << "Key: " << formatItem (key) << ", Value: " << formatItem (value) << "\n";
-    }
+    // TransactedFile::Registry *registry = verifyFile->GetRegistry ();
+    // for (TransactedFileBTree::Iterator it = registry->FindFirst (); !it.IsFinished (); it.Next ()) {
+    //     TransactedFileBTree::Key::SharedPtr key = it.GetKey ();
+    //     Serializable::SharedPtr value = it.GetValue ();
+    //     std::cout << "Key: " << formatItem (key) << ", Value: " << formatItem (value) << "\n";
+    // }
     TransactedFile::HeapWalker::ValidateHeap (verifyFile.Get (),
         [] (const TransactedFile::Block &block, const TransactedFile::Object::BlockInfo &info, std::size_t errorCode) -> bool {
             std::cout << TransactedFile::HeapWalker::errorStrings[errorCode] << " @" <<
@@ -670,7 +672,7 @@ void RunTransactedFileTortureTest (const std::string &dbPath) {
 
     for (std::size_t cycle = 0; cycle < NUM_CYCLES; ++cycle) {
         TransactedFile::SharedPtr file = TransactedFile::Open (dbPath);
-        TransactedFileBTreeRegistry::SharedPtr registry = file->GetRegistry ();
+        TransactedFile::Registry *registry = file->GetRegistry ();
 
         // Snapshot oracle before transaction in case this cycle aborts
         auto preCycleOracles = threadOracles;
@@ -787,12 +789,6 @@ void RunTransactedFileTortureTest (const std::string &dbPath) {
 
     // 2. Cold reopen and verify 100% of treeA and treeB against ground-truth oracles
     TransactedFile::SharedPtr verifyFile = TransactedFile::Open (dbPath);
-    TransactedFileBTree::SharedPtr registry = verifyFile->GetRegistry ();
-    for (TransactedFileBTree::Iterator it = registry->FindFirst (); !it.IsFinished (); it.Next ()) {
-        TransactedFileBTree::Key::SharedPtr key = it.GetKey ();
-        Serializable::SharedPtr value = it.GetValue ();
-        std::cout << "Key: " << formatItem (key) << ", Value: " << formatItem (value) << "\n";
-    }
     TransactedFile::HeapWalker::ValidateHeap (verifyFile.Get (),
         [] (const TransactedFile::Block &block, const TransactedFile::Object::BlockInfo &info, std::size_t errorCode) -> bool {
             std::cout << TransactedFile::HeapWalker::errorStrings[errorCode] << " @" <<
@@ -816,7 +812,7 @@ void RunTransactedFileTortureTest (const std::string &dbPath) {
         std::cout << key.c_str () << " count: " << orphanInfo.count << " size: " << orphanInfo.size << "\n";
     }
 
-    TransactedFileBTreeRegistry::SharedPtr verifyReg = verifyFile->GetRegistry ();
+    TransactedFile::Registry *verifyReg = verifyFile->GetRegistry ();
     TransactedFileBTree::SharedPtr verifyTreeA = verifyReg->GetValue ("treeA");
     TransactedFileBTree::SharedPtr verifyTreeB = verifyReg->GetValue ("treeB");
 
@@ -1105,11 +1101,11 @@ int main (
 #endif // defined (THEKOGANS_UTIL_TYPE_Static)
     //RunAllocatorTest ("test.db");
     //RunMultiThreadedTortureTest ("test.db");
-    //RunTransactedFileTortureTest ("test.db");
+    RunTransactedFileTortureTest ("test.db");
     //TestTransactedFileBTreeIterators ("test.db");
     //TestTransactedFileBTreeIteratorEdgeCases ("test.db");
-    RunAllocatorEdgeCaseTests (Path::GetCurrDirectory ());
-    RunHeapWalkerCorruptionTests (Path::GetCurrDirectory ());
-    RunHeapWalkerReferenceCorruptionTests (Path::GetCurrDirectory ());
+    //RunAllocatorEdgeCaseTests (Path::GetCurrDirectory ());
+    //RunHeapWalkerCorruptionTests (Path::GetCurrDirectory ());
+    //RunHeapWalkerReferenceCorruptionTests (Path::GetCurrDirectory ());
     return 0;
 }

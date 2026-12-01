@@ -847,9 +847,9 @@ namespace thekogans {
             return countr_zero (static_cast<T> (~val));
         }
 
-        template <typename T, typename = std::enable_if_t<std::is_unsigned_v<T>>
-        [[nodiscard]] inline constexpr int bit_width(T x) noexcept {
-            return Width<T>::value - countl_zero(x);
+        template <typename T, typename = std::enable_if_t<std::is_unsigned_v<T>>>
+        [[nodiscard]] inline constexpr int bit_width (T x) noexcept {
+            return Width<T>::value - countl_zero (x);
         }
 
         inline std::size_t FastIntHash  (ui64 x) noexcept {

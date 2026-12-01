@@ -164,7 +164,8 @@ namespace thekogans {
             fcntl (handle, F_NOCACHE, 1);
         #endif // defined (TOOLCHAIN_OS_OSX)
             Transaction transaction (this);
-            header = Object::Create<Header> (this, 0, secure);
+            header = Object::Create<Header> (
+                this, 0, bitsPerSegment, bitsPerLevel, bitsPerPage, bitsPerAddress, secure);
             transaction.Commit ();
         }
 
@@ -181,7 +182,8 @@ namespace thekogans {
                     bitsPerLevel,
                     bitsPerPage,
                     bitsPerAddress);
-                return new TransactedFile (path, bitsPerSegment, bitsPerLevel, bitsPerPage, bitsPerAddress);
+                return new TransactedFile (
+                    path, bitsPerSegment, bitsPerLevel, bitsPerPage, bitsPerAddress);
             }
             return nullptr;
         }

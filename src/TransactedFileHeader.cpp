@@ -24,13 +24,27 @@ namespace thekogans {
         THEKOGANS_UTIL_IMPLEMENT_TRANSACTED_FILE_OBJECT (
             thekogans::util::TransactedFile::Header, 1, TransactedFile::Header::SIZE)
 
+        namespace {
+            struct FileSerializer : public ReadOnlyFile {
+                TransactedFileTypeDictionary::SharedPtr dictionary;
+
+                FileSerializer (const std::string &path) :
+                    ReadOnlyFile (HostEndian, path),
+                    dictionary (new TransactedFileTypeDictionary) {}
+
+                virtual DynamicCreatable::TypeDictionary *GetTypeDictionary () const override {
+                    return dictionary.Get ();
+                }
+            };
+        }
+
         void TransactedFile::Header::GetPageMapParameters (
                 const std::string &path,
                 ui8 &bitsPerSegment,
                 ui8 &bitsPerLevel,
                 ui8 &bitsPerPage,
                 ui8 &bitsPerAddress) {
-            ReadOnlyFile file (HostEndian, path);
+            FileSerializer file (path);
             ui32 magic = 0;
             file >> magic;
             if (THEKOGANS_UTIL_LIKELY (magic == MAGIC32)) {
@@ -49,9 +63,8 @@ namespace thekogans {
                 SerializableHeader header;
                 file >> header;
                 if (THEKOGANS_UTIL_LIKELY (header.WeakCompare ({Header::TYPE, Header::VERSION}))) {
-                    Object::Token token;
-                    file >> token >> magic;
-                    if (THEKOGANS_UTIL_LIKELY (mahic == MAGIC32)) {
+                    file >> magic;
+                    if (THEKOGANS_UTIL_LIKELY (magic == MAGIC32)) {
                         file >> bitsPerSegment >> bitsPerLevel >> bitsPerPage >> bitsPerAddress;
                     }
                 }
