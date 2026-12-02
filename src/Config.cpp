@@ -15,6 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with libthekogans_util. If not, see <http://www.gnu.org/licenses/>.
 
+#include <cstring>
 #include "thekogans/util/Config.h"
 #if defined (THEKOGANS_UTIL_TYPE_Static)
     #include "thekogans/util/DynamicCreatable.h"

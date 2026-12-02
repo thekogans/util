@@ -42,6 +42,7 @@
 /// them if they were not provided during compilation.
 
 #include <cstdlib>
+#include <cstdint>
 #include <new>
 #include <iostream>
 #include "thekogans/util/Environment.h"

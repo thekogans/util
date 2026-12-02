@@ -21,6 +21,7 @@
 #include <cinttypes>
 #include <cstddef>
 #include <cstdarg>
+#include <cstring>
 #include <string>
 #include <vector>
 #include <list>
@@ -63,13 +64,13 @@ namespace thekogans {
         #define THEKOGANS_UTIL_UI32_FORMAT "%u"
         /// \brief
         /// i64 format string.
-        #define THEKOGANS_UTIL_I64_FORMAT "%" PRId64
+        #define THEKOGANS_UTIL_I64_FORMAT "%lld"
         /// \brief
         /// ui64 format string.
-        #define THEKOGANS_UTIL_UI64_FORMAT "%" PRIu64
+        #define THEKOGANS_UTIL_UI64_FORMAT "%llu"
         /// \brief
         /// ui64 hex format string.
-        #define THEKOGANS_UTIL_UI64_HEX_FORMAT "%" PRIx64
+        #define THEKOGANS_UTIL_UI64_HEX_FORMAT "%llx"
     #endif // defined (TOOLCHAIN_OS_Windows)
         /// \brief
         /// f32 format string.
@@ -355,7 +356,7 @@ namespace thekogans {
         /// Return a hash of the string.
         /// \param[in] str String to hash.
         /// \return String hash.
-        constexpr std::size_t HashString (const std::string &str) {
+        inline std::size_t HashString (const std::string &str) {
             return HashString (str.data (), str.size ());
         }
 

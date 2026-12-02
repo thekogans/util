@@ -19,6 +19,7 @@
 #define __thekogans_util_TransactedFile_h
 
 #include <string>
+#include <limits>
 #include "thekogans/util/Config.h"
 #include "thekogans/util/Types.h"
 #include "thekogans/util/Flags.h"
