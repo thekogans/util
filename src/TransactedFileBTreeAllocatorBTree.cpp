@@ -524,6 +524,21 @@ namespace thekogans {
             }
         }
 
+        void TransactedFileBTreeAllocatorBTree::Node::SetDirty () {
+            THEKOGANS_UTIL_ASSERT (!IsDestroyed (),
+                "Calling TransactedFile::Object::SetDirty on a destroyed object.");
+            if (THEKOGANS_UTIL_LIKELY (file != nullptr)) {
+                if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
+                    THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
+                        "Structural Logic Error: TransactedFile::Object::SetDirty can only be "
+                        "called durring transaction in progress and allocation phases (%s).",
+                        TransactedFile::Transaction::phaseName[file->GetTransactionPhase ()]);
+                }
+                btree->Producer<TransactedFileTransactionEvents>::Subscribe (*this);
+                Serializable::SetDirty ();
+            }
+        }
+
         void TransactedFileBTreeAllocatorBTree::Node::GetBlockMap (
                 BlockMap &allocatedBlockMap,
                 BlockMap &referencedBlockMap) {
@@ -648,30 +663,6 @@ namespace thekogans {
             serializer << MAGIC32 << header;
         }
 
-        void TransactedFileBTreeAllocatorBTree::Init (
-                TransactedFile *file,
-                TransactedFile::AddressType offset) {
-            Object::Init (file, offset);
-            if (offset == 0) {
-                {
-                    TransactedFile::Range range (file, 0, 0);
-                    Serializer::ContextGuard guard (range);
-                    SerializableHeader header{
-                        Node::TYPE,
-                        Node::VERSION,
-                        Node::BlockSize (this->header.entriesPerNode)};
-                    nodeBlockSize = UI32_SIZE + range.Size (header) + header.size;
-                }
-                nodeAllocator.Reset (
-                    new SlabAllocatorImpl (
-                        Node::Size (header.entriesPerNode),
-                        header.nodesPerPage,
-                        header.nodesPerPage / 4));
-                root = Node::Alloc (this, file, 0);
-                root->Producer<TransactedFile::ObjectEvents>::Subscribe (*this);
-            }
-        }
-
         void TransactedFileBTreeAllocatorBTree::FreeObject (
                 TransactedFile *file,
                 TransactedFile::AddressType offset) {
@@ -692,6 +683,29 @@ namespace thekogans {
                             offset);
                     }
                 }
+            }
+        }
+
+        void TransactedFileBTreeAllocatorBTree::Init (
+                TransactedFile *file,
+                TransactedFile::AddressType offset) {
+            Object::Init (file, offset);
+            if (offset == 0) {
+                {
+                    TransactedFile::Range range (file, 0, 0);
+                    SerializableHeader header{
+                        Node::TYPE,
+                        Node::VERSION,
+                        Node::BlockSize (this->header.entriesPerNode)};
+                    nodeBlockSize = UI32_SIZE + range.Size (header) + header.size;
+                }
+                nodeAllocator.Reset (
+                    new SlabAllocatorImpl (
+                        Node::Size (header.entriesPerNode),
+                        header.nodesPerPage,
+                        header.nodesPerPage / 4));
+                root = Node::Alloc (this, file, 0);
+                root->Producer<TransactedFile::ObjectEvents>::Subscribe (*this);
             }
         }
 

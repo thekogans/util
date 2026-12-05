@@ -41,7 +41,8 @@ namespace thekogans {
         /// big to maintain.
         struct TransactedFileBTreeAllocatorBTree :
                 public virtual TransactedFile::Object,
-                public Subscriber<TransactedFile::ObjectEvents> {
+                public Subscriber<TransactedFile::ObjectEvents>,
+                public Producer<TransactedFileTransactionEvents> {
             /// \brief
             /// Object is a \see{Serializable}.
             THEKOGANS_UTIL_DECLARE_TRANSACTED_FILE_OBJECT (TransactedFileBTreeAllocatorBTree)
@@ -303,6 +304,7 @@ namespace thekogans {
 
                 virtual void AllocBlock () override;
 
+                virtual void SetDirty () override;
                 virtual void GetBlockMap (
                     BlockMap &allocatedBlockMap,
                     BlockMap &referencedBlockMap) override;
@@ -426,10 +428,6 @@ namespace thekogans {
             virtual void Write (Serializer &serializer) override;
 
             // TransactedFile::Object
-            virtual void Init (
-                TransactedFile *file,
-                TransactedFile::AddressType offset) override;
-
             /// \brief
             /// Free \see{Header} block using \see{TransactedFileBTreeAllocator::FreeBTreeNode}.
             /// Also free the \see{Node} hierarchy @root.
@@ -437,11 +435,61 @@ namespace thekogans {
                 TransactedFile *file,
                 TransactedFile::AddressType offset);
 
+            virtual bool IsDirty () override {
+                return GetOffset () == 0 || root == nullptr || header.rootOffset != root->GetOffset ();
+            }
+            virtual void Init (
+                TransactedFile *file,
+                TransactedFile::AddressType offset) override;
+
+            virtual void AllocBlock () override {
+                if (IsDirty ()) {
+                    Object::AllocBlock ();
+                }
+            }
+            virtual void Flush () override {
+                if (IsDirty ()) {
+                    Object::Flush ();
+                }
+            }
+            virtual void Reload () override {
+                if (IsDirty ()) {
+                    Object::Reload ();
+                }
+            }
+
             virtual void GetBlockMap (
                 BlockMap &allocatedBlockMap,
                 BlockMap &referencedBlockMap) override;
 
             virtual void OnTransactedFileObjectAllocBlock (Object::SharedPtr /*object*/) noexcept override {
+                SetDirty ();
+            }
+
+            using Producer<TransactedFile::ObjectEvents>::GetSubscribers;
+            using Producer<SerializableEvents>::GetSubscribers;
+            using Producer<TransactedFileTransactionEvents>::GetSubscribers;
+
+            using Producer<TransactedFile::ObjectEvents>::OnNewSubscriber;
+            using Producer<SerializableEvents>::OnNewSubscriber;
+            using Producer<TransactedFileTransactionEvents>::OnNewSubscriber;
+
+            virtual std::size_t GetSubscribers (
+                    std::vector<Producer<TransactedFileTransactionEvents>::SubscriberInfo> &subscribers_,
+                    bool unsubscribe = false) override {
+                std::size_t count = 0;
+                if (file->GetTransactionPhase () != TransactedFile::Transaction::PHASE_ABORT || !IsDirty ()) {
+                    count = Producer<TransactedFileTransactionEvents>::GetSubscribers (subscribers_, unsubscribe);
+                }
+                else {
+                    Producer<TransactedFileTransactionEvents>::Unsubscribe ();
+                }
+                return count;
+            }
+
+            virtual void OnNewSubscriber (
+                    Subscriber<TransactedFileTransactionEvents> & /*subscriber*/,
+                    Producer<TransactedFileTransactionEvents>::EventDeliveryPolicy::SharedPtr /*eventDeliveryPolicy*/) override {
                 SetDirty ();
             }
 

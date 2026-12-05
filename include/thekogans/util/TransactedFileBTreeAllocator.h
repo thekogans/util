@@ -31,21 +31,14 @@ namespace thekogans {
         ///
         /// \brief
         /// TransactedFileBTreeAllocator is a general purpose \see{TransactedFile::Allocator}.
-        /// It uses a hand tuned \see{TransactedFileBTreeAllocator::BTree} to manage the free list.
-        /// It is specifically tuned and is very sesitive to the fact that blocks that straddle
+        /// It uses a hand tuned \see{TransactedFileBTreeAllocatorBTree} to manage the free list.
+        /// It is specifically tuned and is very sensitive to the fact that blocks that straddle
         /// page boundaries (see \see{PageMap::pageSize} incur a heavy performance penalty
         /// (see \see{TransactedFile::Range}). Every attempt is made to avoid that.
         /// TransactedFileBTreeAllocator is thread safe.
         struct _LIB_THEKOGANS_UTIL_DECL TransactedFileBTreeAllocator :
                 public TransactedFile::Allocator,
-                // As much as I'd like to hide from the rest of the world that an Allocator is
-                // an Object, TransactedFile assumes it (as it should) during initiatiation.
-                // Unfortunately private inheritance prevents it from cross-typing (dynamic_cast)
-                // the Allocator interface to Object through TransactedFileBTreeAllocatorBTree.
-                // So here sits an announcement to the rest of the world that yes, we are indeed
-                // an Object.
-                public virtual TransactedFile::Object,
-                private TransactedFileBTreeAllocatorBTree {
+                public TransactedFileBTreeAllocatorBTree {
             /// \brief
             /// TransactedFileBTreeAllocator is an \see{TransactedFile::Object}.
             THEKOGANS_UTIL_DECLARE_TRANSACTED_FILE_OBJECT (TransactedFileBTreeAllocator)

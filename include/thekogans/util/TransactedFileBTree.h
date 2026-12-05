@@ -210,7 +210,7 @@ namespace thekogans {
                     if (finished != other.finished) {
                         return false;
                     }
-                    return node == other.node; // same Node* and same entry index!
+                    return node == other.node; // same Node * and same entry index!
                 }
                 inline bool operator != (const Iterator &other) const {
                     return !(*this == other);
@@ -346,18 +346,18 @@ namespace thekogans {
 
                     void Unsubscribe (
                         Node *node,
-                        bool isValueisObject,
+                        bool valueIsObject,
                         bool unsubscribeRight = true);
                     void Subscribe (
                         Node *node,
-                        bool isValueisObject,
+                        bool valueIsObject,
                         bool subscribeRight = true);
                     void Destroy (
                         Node *node,
-                        bool isValueisObject);
+                        bool valueIsObject);
                     void Reset (
                         Node *node,
-                        bool isValueisObject,
+                        bool valueIsObject,
                         bool resetRight = true);
                 } *entries;
 
@@ -722,12 +722,8 @@ namespace thekogans {
                 using Entry = std::pair<TransactedFileBTree::Key::SharedPtr, Serializable::SharedPtr>;
                 std::vector<Entry> batch;
                 batch.reserve (batchSize);
-                TransactedFileBTree::Iterator first;
-                TransactedFileBTree::Iterator last;
-                {
-                    first = LowerBound (firstPrefix);
-                    last = UpperBound (lastPrefix);
-                }
+                TransactedFileBTree::Iterator first = LowerBound (firstPrefix);
+                TransactedFileBTree::Iterator last = UpperBound (lastPrefix);
                 while (true) {
                     batch.clear ();
                     {
@@ -760,10 +756,7 @@ namespace thekogans {
                 using Entry = std::pair<TransactedFileBTree::Key::SharedPtr, Serializable::SharedPtr>;
                 std::vector<Entry> batch;
                 batch.reserve (batchSize);
-                TransactedFileBTree::Iterator it;
-                {
-                    it = FindLast (prefix);
-                }
+                TransactedFileBTree::Iterator it = FindLast (prefix);
                 while (true) {
                     batch.clear ();
                     {

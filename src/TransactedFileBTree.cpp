@@ -216,10 +216,10 @@ namespace thekogans {
 
         void TransactedFileBTree::Node::Entry::Unsubscribe (
                 Node *node,
-                bool isValueisObject,
+                bool valueIsObject,
                 bool unsubscribeRight) {
             if (value != nullptr) {
-                if (!isValueisObject) {
+                if (!valueIsObject) {
                     value->Producer<SerializableEvents>::Unsubscribe (*node);
                 }
                 else {
@@ -234,10 +234,10 @@ namespace thekogans {
 
         void TransactedFileBTree::Node::Entry::Subscribe (
                 Node *node,
-                bool isValueisObject,
+                bool valueIsObject,
                 bool subscribeRight) {
             if (value != nullptr) {
-                if (!isValueisObject) {
+                if (!valueIsObject) {
                     value->Producer<SerializableEvents>::Subscribe (*node);
                 }
                 else {
@@ -252,24 +252,24 @@ namespace thekogans {
 
         void TransactedFileBTree::Node::Entry::Destroy (
                 Node *node,
-                bool isValueisObject) {
-            if (isValueisObject) {
+                bool valueIsObject) {
+            if (valueIsObject) {
                 if (value != nullptr) {
                     TransactedFile::Object::SharedPtr object = Serializable::SharedPtr (value);
                     object->FreeBlock ();
                 }
                 else if (valueOffset != 0) {
-                    Object::DestroyObject (node->GetFile (), valueOffset);
+                    TransactedFile::Object::DestroyObject (node->GetFile (), valueOffset);
                 }
             }
-            Reset (node, isValueisObject, false);
+            Reset (node, valueIsObject, false);
         }
 
         void TransactedFileBTree::Node::Entry::Reset (
                 Node *node,
-                bool isValueisObject,
+                bool valueIsObject,
                 bool resetRight) {
-            Unsubscribe (node, isValueisObject, resetRight);
+            Unsubscribe (node, valueIsObject, resetRight);
             if (THEKOGANS_UTIL_LIKELY (key != nullptr)) {
                 key->Release ();
                 key = nullptr;
@@ -329,8 +329,8 @@ namespace thekogans {
             SpinLock faultInStripes[FAULT_IN_STRIPE_COUNT];
 
             inline SpinLock &GetFaultInStripe (
-                const void *node,
-                ui32 slot) noexcept {
+                    const void *node,
+                    ui32 slot) noexcept {
                 std::uintptr_t hash =
                     (reinterpret_cast<std::uintptr_t> (node) >> 6) ^
                     (static_cast<std::uintptr_t> (slot) * 2654435761u);
