@@ -40,7 +40,7 @@ namespace thekogans {
         /// out in to its own file because TransactedFileBTreeAllocator.h was getting too
         /// big to maintain.
         struct TransactedFileBTreeAllocatorBTree :
-                public virtual TransactedFile::Object,
+                public TransactedFile::Object,
                 public Subscriber<TransactedFile::ObjectEvents>,
                 public Producer<TransactedFileTransactionEvents> {
             /// \brief

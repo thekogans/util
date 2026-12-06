@@ -104,7 +104,7 @@ namespace thekogans {
         /// \param[in] minExp The smallest object (2^minExp).
         /// \param[in] maxExp The largest object (2^maxExp).
         /// \param[in] poolConfig An array of maxExp - minExp + 1 pairs of <SlotsPerPage, TLCSize>.
-        void tk_malloc_init (
+        _LIB_THEKOGANS_UTIL_DECL void _LIB_THEKOGANS_UTIL_API tk_malloc_init (
             std::size_t minExp,
             std::size_t maxExp,
             const std::pair<std::size_t, std::size_t> poolConfig[]);
@@ -113,19 +113,19 @@ namespace thekogans {
         /// Direct lock-free replacement for std::malloc.
         /// \param[in] size Size of block to allocate.
         /// \return A token containing the block pointer and the pool index.
-        [[nodiscard]] tk_mem_t tk_malloc (std::size_t size) noexcept;
+        [[nodiscard]] _LIB_THEKOGANS_UTIL_DECL tk_mem_t _LIB_THEKOGANS_UTIL_API tk_malloc (std::size_t size) noexcept;
 
         /// \brief
         /// Return the true allocated block size (alligned to power of 2).
         /// \param[in] mem tk_mem_t returned by tk_malloc.
         /// \return True allocated block size.
-        std::size_t tk_mem_size (std::size_t poolIndex) noexcept;
-        std::size_t tk_mem_pool_index (std::size_t size) noexcept;
+        _LIB_THEKOGANS_UTIL_DECL std::size_t _LIB_THEKOGANS_UTIL_API tk_mem_size (std::size_t poolIndex) noexcept;
+        _LIB_THEKOGANS_UTIL_DECL std::size_t _LIB_THEKOGANS_UTIL_API tk_mem_pool_index (std::size_t size) noexcept;
 
         /// \brief
         /// Companion to tk_malloc.
         /// \param[in] mem tk_mem_t returned by tk_malloc.
-        void tk_free (tk_mem_t mem) noexcept;
+        _LIB_THEKOGANS_UTIL_DECL void tk_free (tk_mem_t mem) noexcept;
 
     } // namespace util
 } // namespace thekogans

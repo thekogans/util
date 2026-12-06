@@ -74,26 +74,26 @@ namespace thekogans {
 
         using GlobalSlabAllocatorHeap = Singleton<SlabAllocatorHeap>;
 
-        void tk_malloc_init (
+        _LIB_THEKOGANS_UTIL_DECL void _LIB_THEKOGANS_UTIL_API tk_malloc_init (
                 std::size_t minExp,
                 std::size_t maxExp,
                 const std::pair<std::size_t, std::size_t> poolConfig[]) {
             GlobalSlabAllocatorHeap::CreateInstance (minExp, maxExp, poolConfig);
         }
 
-        tk_mem_t tk_malloc (std::size_t size) noexcept {
+        _LIB_THEKOGANS_UTIL_DECL tk_mem_t _LIB_THEKOGANS_UTIL_API tk_malloc (std::size_t size) noexcept {
             return GlobalSlabAllocatorHeap::Instance ()->Alloc (size);
         }
 
-        std::size_t tk_mem_size (std::size_t poolIndex) noexcept {
+        _LIB_THEKOGANS_UTIL_DECL std::size_t _LIB_THEKOGANS_UTIL_API tk_mem_size (std::size_t poolIndex) noexcept {
             return GlobalSlabAllocatorHeap::Instance ()->GetMemSize (poolIndex);
         }
 
-        std::size_t tk_mem_pool_index (std::size_t size) noexcept {
+        _LIB_THEKOGANS_UTIL_DECL std::size_t _LIB_THEKOGANS_UTIL_API tk_mem_pool_index (std::size_t size) noexcept {
             return GlobalSlabAllocatorHeap::Instance ()->GetMemPoolIndex (size);
         }
 
-        void tk_free (tk_mem_t mem) noexcept {
+        _LIB_THEKOGANS_UTIL_DECL void _LIB_THEKOGANS_UTIL_API tk_free (tk_mem_t mem) noexcept {
             GlobalSlabAllocatorHeap::Instance ()->Free (mem);
         }
 

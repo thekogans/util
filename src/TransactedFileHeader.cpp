@@ -57,12 +57,12 @@ namespace thekogans {
             else {
                 THEKOGANS_UTIL_THROW_STRING_EXCEPTION ("Corrupt TransactedFile %s", path.c_str ());
             }
-            file.Seek (Header::BLOCK_OFFSET, SEEK_SET);
+            file.Seek (BLOCK_OFFSET, SEEK_SET);
             file >> magic;
             if (THEKOGANS_UTIL_LIKELY (magic == Object::MAGIC)) {
                 SerializableHeader header;
                 file >> header;
-                if (THEKOGANS_UTIL_LIKELY (header.WeakCompare ({Header::TYPE, Header::VERSION}))) {
+                if (THEKOGANS_UTIL_LIKELY (header.WeakCompare ({TYPE, VERSION}))) {
                     file >> magic;
                     if (THEKOGANS_UTIL_LIKELY (magic == MAGIC32)) {
                         file >> bitsPerSegment >> bitsPerLevel >> bitsPerPage >> bitsPerAddress;

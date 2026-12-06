@@ -125,7 +125,7 @@ namespace thekogans {
                     /// \brief
                     /// Free slots form a singly linked list rooted at freeList.
                     /// Pointer to the next free slot in the list.
-                    Slot *next;
+                    Slot *next{nullptr};
 
                     /// \brief
                     /// Return the page this slot belongs to.
