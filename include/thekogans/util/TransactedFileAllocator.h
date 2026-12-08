@@ -55,11 +55,8 @@ struct _LIB_THEKOGANS_UTIL_DECL Allocator : public virtual RefCounted {
         SizeType newSize,
         bool moveData = true) = 0;
 
-    struct BlockInfo {
-        AddressType offset{0};
-        SizeType size{0};
-    };
-    virtual std::size_t GetFreeList (std::vector<std::pair<AddressType, SizeType>> &freeList) const = 0;
+    using BlockInfo = std::pair<AddressType, SizeType>;
+    virtual std::size_t GetFreeList (std::vector<BlockInfo> &freeList) const = 0;
 
 protected:
     inline AddressType GrowFile (

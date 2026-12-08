@@ -224,7 +224,7 @@ namespace thekogans {
             /// \brief
             /// dtor.
             virtual ~Producer () {
-                // We're going out of scope, delete all subscribers.
+                // We're going out of scope, unsubscribe all subscribers.
                 Unsubscribe ();
             }
 

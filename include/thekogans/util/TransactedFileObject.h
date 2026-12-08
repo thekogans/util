@@ -48,6 +48,7 @@ struct _LIB_THEKOGANS_UTIL_DECL ObjectEvents {
 };
 
 struct ObjectRange;
+struct ObjectDepot;
 
 /// \struct TransactedFile::Object TransactedFileObject.h thekogans/util/TransactedFileObject.h
 ///
@@ -65,6 +66,13 @@ struct _LIB_THEKOGANS_UTIL_DECL Object :
 
     static constexpr ui32 MAGIC = 0x4F424A21; // 'OBJ!'
 
+    struct alignas(8) Handle {
+        ui32 index{0};
+        ui32 generation{0};
+    };
+    static_assert (sizeof (Handle) == UI32_SIZE + UI32_SIZE);
+    static_assert (std::atomic<Handle>::is_always_lock_free);
+
 protected:
     /// \brief
     /// \see{TransactedFile} whose \see{TransactedFileTransactionEvents}
@@ -73,10 +81,12 @@ protected:
     /// \brief
     /// Our address inside the \see{TransactedFile}.
     AddressType offset{0};
+    Handle handle{0};
     std::size_t size{0};
     bool destroyed{false};
 
     friend struct ObjectRange;
+    friend struct ObjectDepot;
 
 public:
     //                         |       init       |
@@ -96,9 +106,9 @@ public:
             Args&&... args) {
         THEKOGANS_UTIL_ASSERT (file != nullptr,
             "TransactedFile::Object::Create called with nullptr for TransactedFile.");
-        typename T::SharedPtr obj (new T (std::forward<Args> (args)...));
-        obj->Init (file, offset);
-        return obj;
+        typename T::SharedPtr object (new T (std::forward<Args> (args)...));
+        object->Init (file, offset);
+        return object;
     }
 
     /// \brief
@@ -154,6 +164,9 @@ public:
     /// \return offset.
     inline AddressType GetOffset () const {
         return offset;
+    }
+    inline Handle GetHandle () const {
+        return handle;
     }
 
     inline bool IsDestroyed () const {

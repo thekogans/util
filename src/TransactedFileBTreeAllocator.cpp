@@ -437,7 +437,7 @@ namespace thekogans {
         }
 
         std::size_t TransactedFileBTreeAllocator::GetFreeList (
-                std::vector<std::pair<TransactedFile::AddressType, TransactedFile::SizeType>> &freeList) const {
+                std::vector<TransactedFile::Allocator::BlockInfo> &freeList) const {
             LockGuard<SpinLock> guard (const_cast<SpinLock &> (spinLock));
             freeList.clear ();
             Iterator it;

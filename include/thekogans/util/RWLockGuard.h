@@ -41,7 +41,6 @@ namespace thekogans {
         ///
         /// This function will correctly release the lock no mater
         /// what exit point is used.
-
         template<typename T>
         struct RWLockGuard {
         private:

@@ -93,6 +93,7 @@ void RunHeapWalkerReferenceCorruptionTests (const std::string &baseDir) {
             new TransactedFileTypeDictionary,
             new TransactedFileBTreeAllocator,
             new TransactedFileBTreeRegistry,
+            new TransactedFile::ObjectDepot,
             true);
         {
             TransactedFile::Transaction tx (file.Get ());
@@ -179,6 +180,7 @@ void RunHeapWalkerReferenceCorruptionTests (const std::string &baseDir) {
             new TransactedFileTypeDictionary,
             new TransactedFileBTreeAllocator,
             new TransactedFileBTreeRegistry,
+            new TransactedFile::ObjectDepot,
             true);
         TransactedFile::Registry *reg = file->GetRegistry ();
         {
@@ -210,6 +212,7 @@ void RunHeapWalkerReferenceCorruptionTests (const std::string &baseDir) {
             new TransactedFileTypeDictionary,
             new TransactedFileBTreeAllocator,
             new TransactedFileBTreeRegistry,
+            new TransactedFile::ObjectDepot,
             true);
         TransactedFile::Registry *reg = file->GetRegistry ();
         {

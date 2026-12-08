@@ -20,6 +20,7 @@ void RunAllocatorEdgeCaseTests (const std::string &baseDir) {
             new TransactedFileTypeDictionary,
             new TransactedFileBTreeAllocator,
             new TransactedFileBTreeRegistry,
+            new TransactedFile::ObjectDepot,
             true);
 
         std::vector<TransactedFile::AddressType> offsets;
@@ -87,6 +88,7 @@ void RunAllocatorEdgeCaseTests (const std::string &baseDir) {
             new TransactedFileTypeDictionary,
             new TransactedFileBTreeAllocator,
             new TransactedFileBTreeRegistry,
+            new TransactedFile::ObjectDepot,
             true,
             32, 8, 12);
 
@@ -148,6 +150,7 @@ void RunAllocatorEdgeCaseTests (const std::string &baseDir) {
             new TransactedFileTypeDictionary,
             new TransactedFileBTreeAllocator,
             new TransactedFileBTreeRegistry,
+            new TransactedFile::ObjectDepot,
             true);
 
         TransactedFile::AddressType b1 = 0;

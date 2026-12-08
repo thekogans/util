@@ -31,11 +31,7 @@ namespace thekogans {
         /// thekogans/util/TransactedFileTypeDictionary.h
         ///
         /// \brief
-        /// TransactedFileTypeDictionary is a \see{TransactedFile::Regitry}.
-        /// It uses a \see{TransactedFileBree} to provide global ordered,
-        /// associative storage for \see{TransactedFile} clients. Use it to
-        /// store and retrieve practically any value derived from \see{Serializable}.
-        /// The key type is std::string. TransactedFileTypeDictionary is thread safe.
+        /// TransactedFileTypeDictionary
         struct _LIB_THEKOGANS_UTIL_DECL TransactedFileTypeDictionary :
                 public DynamicCreatable::DefaultTypeDictionary,
                 public TransactedFile::Object {

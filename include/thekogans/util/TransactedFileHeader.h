@@ -45,6 +45,7 @@ private:
     /// \brief
     /// Contains the offset of the \see{Registry}.
     AddressType registryOffset{0};
+    AddressType objectDepotOffset{0};
     SpinLock spinLock;
 
 public:
@@ -59,7 +60,8 @@ public:
         UI32_SIZE +       // flags
         AddressTypeSize + // dictionaryOffset
         AddressTypeSize + // allocatorOffset
-        AddressTypeSize;  // regisryOffset
+        AddressTypeSize + // regisryOffset
+        AddressTypeSize;  // objectDepotOffset
 
     Header (
         std::size_t bitsPerSegment_ = 0,

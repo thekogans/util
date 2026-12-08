@@ -50,6 +50,7 @@ void RunHeapWalkerCorruptionTests (const std::string &baseDir) {
             new TransactedFileTypeDictionary,
             new TransactedFileBTreeAllocator,
             new TransactedFileBTreeRegistry,
+            new TransactedFile::ObjectDepot,
             true);
         TransactedFile::Transaction tx (b.file.Get ());
         b.b1 = b.file->GetAllocator ()->Alloc (256);

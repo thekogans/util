@@ -102,6 +102,7 @@ namespace thekogans {
                 file->Producer<TransactedFileStructureEvents>::Unsubscribe (*this);
             }
             offset = 0;
+            handle = Handle{};
             size = 0;
             destroyed = true;
         }
@@ -239,7 +240,7 @@ namespace thekogans {
                 TransactedFile *file,
                 AddressType offset,
                 BlockMap &blockMap) {
-            if (file != nullptr && offset != 0) {
+            if (THEKOGANS_UTIL_LIKELY (file != nullptr && offset != 0)) {
                 // Go straight to the source.
                 Block block (file, offset);
                 block.Read ();

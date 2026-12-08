@@ -125,6 +125,7 @@ namespace thekogans {
                 DynamicCreatable::TypeDictionary::SharedPtr dictionary_,
                 Allocator::SharedPtr allocator_,
                 Registry::SharedPtr registry_,
+                ObjectDepot::SharedPtr objectDepot_,
                 bool forceTruncate,
                 std::size_t bitsPerSegment,
                 std::size_t bitsPerLevel,
@@ -159,7 +160,8 @@ namespace thekogans {
                     GetPhysicalSectorSize (handle)),
                 dictionary (dictionary_),
                 allocator (allocator_),
-                registry (registry_) {
+                registry (registry_),
+                objectDepot (objectDepot_) {
         #if defined (TOOLCHAIN_OS_OSX)
             fcntl (handle, F_NOCACHE, 1);
         #endif // defined (TOOLCHAIN_OS_OSX)
@@ -195,6 +197,7 @@ namespace thekogans {
                 DynamicCreatable::TypeDictionary::SharedPtr dictionary,
                 Allocator::SharedPtr allocator,
                 Registry::SharedPtr registry,
+                ObjectDepot::SharedPtr objectDepot,
                 bool overwrite,
                 std::size_t bitsPerSegment,
                 std::size_t bitsPerLevel,
@@ -208,7 +211,7 @@ namespace thekogans {
             if (Path (logPath).Exists ()) {
                 File::Delete (logPath);
             }
-            return new TransactedFile (endianness, path, secure, dictionary, allocator, registry,
+            return new TransactedFile (endianness, path, secure, dictionary, allocator, registry, objectDepot,
                 exists && overwrite, bitsPerSegment, bitsPerLevel, bitsPerPage, bitsPerAddress);
         }
 

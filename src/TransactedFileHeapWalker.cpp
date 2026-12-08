@@ -190,7 +190,7 @@ namespace thekogans {
             }
             // Check that every free block is accounted for in the allocator btree.
             // Collect all {size, offset} pairs from the allocator's free-list B-tree.
-            std::vector<std::pair<AddressType, SizeType>> allocatorFreeList;
+            std::vector<TransactedFile::Allocator::BlockInfo> allocatorFreeList;
             file->GetAllocator ()->GetFreeList (allocatorFreeList);
             // 1. Verify exact count match (no leaked free blocks, no phantom B-tree entries).
             if (freeBlockList.size () != allocatorFreeList.size ()) {

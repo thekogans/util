@@ -97,8 +97,12 @@ namespace thekogans {
                     }
                     file->registry.Reset ();
                 }
+                if (file->objectDepot != nullptr) {
+                    file->objectDepot->Producer<ObjectEvents>::Unsubscribe (*this);
+                    file->objectDepot.Reset ();
+                }
                 serializer >> bitsPerSegment >> bitsPerLevel >> bitsPerPage >> bitsPerAddress >>
-                    flags >> dictionaryOffset >> allocatorOffset >> registryOffset;
+                    flags >> dictionaryOffset >> allocatorOffset >> registryOffset >> objectDepotOffset;
                 file->dictionary.Reset (new TransactedFileTypeDictionary);
                 {
                     ObjectRange dictionaryRange (file, dictionaryOffset);
@@ -123,6 +127,12 @@ namespace thekogans {
                     file->registry = object;
                     assert (file->registry != nullptr);
                     object->Producer<ObjectEvents>::Subscribe (*this);
+                }
+                {
+                    ObjectRange objectDepotRange (file, objectDepotOffset);
+                    objectDepotRange >> file->objectDepot;
+                    assert (file->objectDepot != nullptr);
+                    file->objectDepot->Producer<ObjectEvents>::Subscribe (*this);
                 }
             }
             else {
@@ -152,8 +162,11 @@ namespace thekogans {
                     registryOffset = object->GetOffset ();
                 }
             }
+            if (file->objectDepot != nullptr) {
+                objectDepotOffset = file->objectDepot->GetOffset ();
+            }
             serializer << MAGIC32 << bitsPerSegment << bitsPerLevel << bitsPerPage << bitsPerAddress <<
-                flags << dictionaryOffset << allocatorOffset << registryOffset;
+                flags << dictionaryOffset << allocatorOffset << registryOffset << objectDepotOffset;
         }
 
         void TransactedFile::Header::Init (
@@ -187,6 +200,10 @@ namespace thekogans {
                         object->Init (file, 0);
                     }
                 }
+                {
+                    file->objectDepot->Producer<ObjectEvents>::Subscribe (*this);
+                    file->objectDepot->Init (file, 0);
+                }
             }
         }
 
@@ -212,6 +229,7 @@ namespace thekogans {
                     object->GetBlockMap (allocatedBlockMap, referencedBlockMap);
                 }
             }
+            file->objectDepot->GetBlockMap (allocatedBlockMap, referencedBlockMap);
         }
 
     } // namespace util

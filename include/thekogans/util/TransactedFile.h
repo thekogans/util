@@ -148,6 +148,7 @@ namespace thekogans {
             #include "thekogans/util/TransactedFileRange.h"
             #include "thekogans/util/TransactedFileBlock.h"
             #include "thekogans/util/TransactedFileObject.h"
+            #include "thekogans/util/TransactedFileObjectDepot.h"
             #include "thekogans/util/TransactedFileAllocator.h"
             #include "thekogans/util/TransactedFileRegistry.h"
             #include "thekogans/util/TransactedFileHeader.h"
@@ -169,6 +170,7 @@ namespace thekogans {
             /// \brief
             /// File \see{Registry}.
             Registry::SharedPtr registry;
+            ObjectDepot::SharedPtr objectDepot;
             /// \brief
             /// Current \see{Transaction} phase.
             std::atomic<int> phase{Transaction::PHASE_NONE};
@@ -177,7 +179,7 @@ namespace thekogans {
             Mutex mutex;
 
             /// \brief
-            /// ctor. Used by Open.x
+            /// ctor. Used by Open.
             /// \param[in] path File path.
             TransactedFile (
                 const std::string &path,
@@ -201,6 +203,7 @@ namespace thekogans {
                 DynamicCreatable::TypeDictionary::SharedPtr dictionary_,
                 Allocator::SharedPtr allocator_,
                 Registry::SharedPtr registry_,
+                ObjectDepot::SharedPtr objectDepot_,
                 bool forceTruncate,
                 std::size_t bitsPerSegment,
                 std::size_t bitsPerLevel,
@@ -228,6 +231,7 @@ namespace thekogans {
                 DynamicCreatable::TypeDictionary::SharedPtr dictionary,
                 Allocator::SharedPtr allocator,
                 Registry::SharedPtr registry,
+                ObjectDepot::SharedPtr objectDepot,
                 bool overwrite = false,
                 std::size_t bitsPerSegment = 32,
                 std::size_t bitsPerLevel = 8,
@@ -298,6 +302,9 @@ namespace thekogans {
             /// \return registry.
             inline Registry *GetRegistry () const {
                 return registry.Get ();
+            }
+            inline ObjectDepot *GetObjectDepot () const {
+                return objectDepot.Get ();
             }
 
             inline int GetTransactionPhase () const {
@@ -395,6 +402,7 @@ namespace thekogans {
             }
 
         THEKOGANS_UTIL_IMPLEMENT_TRANSACTED_FILE_OBJECT_EXTRACTION_OPERATOR (TransactedFile::Header)
+        THEKOGANS_UTIL_IMPLEMENT_TRANSACTED_FILE_OBJECT_EXTRACTION_OPERATOR (TransactedFile::ObjectDepot)
 
     } // namespace util
 } // namespace thekogans

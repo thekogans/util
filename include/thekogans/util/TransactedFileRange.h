@@ -198,12 +198,7 @@ struct _LIB_THEKOGANS_UTIL_DECL SafeRange : public Range {
         std::size_t length,
         bool reading = true,
         util::Allocator::SharedPtr allocator = DefaultAllocator::Instance ()) :
-        Range (
-            file,
-            offset,
-            ClampLength (file, offset, length),
-            reading,
-            allocator) {}
+        Range (file, offset, ClampLength (file, offset, length), reading, allocator) {}
 
     // Serializer
     /// \brief

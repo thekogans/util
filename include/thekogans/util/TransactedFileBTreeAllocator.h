@@ -84,8 +84,7 @@ namespace thekogans {
                 TransactedFile::SizeType newSize,
                 bool moveData = true) override;
 
-            virtual std::size_t GetFreeList (
-                std::vector<std::pair<TransactedFile::AddressType, TransactedFile::SizeType>> &freeList) const override;
+            virtual std::size_t GetFreeList (std::vector<TransactedFile::Allocator::BlockInfo> &freeList) const override;
 
         private:
             TransactedFile::AddressType AllocNode ();

@@ -181,6 +181,7 @@ void RunAllocatorTest (const std::string &dbPath) {
             new TransactedFileTypeDictionary,
             new TransactedFileBTreeAllocator,
             new TransactedFileBTreeRegistry,
+            new TransactedFile::ObjectDepot,
             true);
         verifyHeap (file.Get (), stepName);
         dumpStats (file.Get (), stepName);
@@ -543,6 +544,7 @@ void RunMultiThreadedTortureTest (const std::string &dbPath) {
             new TransactedFileTypeDictionary,
             new TransactedFileBTreeAllocator,
             new TransactedFileBTreeRegistry (true, 64),
+            new TransactedFile::ObjectDepot,
             true);
     }
 
@@ -664,6 +666,7 @@ void RunTransactedFileTortureTest (const std::string &dbPath) {
             new TransactedFileTypeDictionary,
             new TransactedFileBTreeAllocator,
             new TransactedFileBTreeRegistry,
+            new TransactedFile::ObjectDepot,
             true);
     }
 
@@ -842,6 +845,7 @@ void TestTransactedFileBTreeIterators (const std::string &dbPath) {
         new TransactedFileTypeDictionary,
         new TransactedFileBTreeAllocator,
         new TransactedFileBTreeRegistry,
+        new TransactedFile::ObjectDepot,
         true);
 
     std::vector<std::string> expected;
@@ -951,6 +955,7 @@ void TestTransactedFileBTreeIteratorEdgeCases (const std::string &dbPath) {
         new TransactedFileTypeDictionary,
         new TransactedFileBTreeAllocator,
         new TransactedFileBTreeRegistry,
+        new TransactedFile::ObjectDepot,
         true);
 
     // 1. Empty B-tree: every lookup must immediately return End() / IsFinished()
