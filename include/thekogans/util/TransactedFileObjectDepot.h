@@ -27,7 +27,7 @@ private:
     struct Header {
         ui32 maxSlabs{DEFAULT_MAX_SLABS};
         ui32 maxSlotsPerSlab{DEFAULT_MAX_SLOTS_PER_SLAB};
-        ui32 slotCount{0};
+        ui32 slotCount{1};
         ui32 freeHead{0};
         std::vector<TransactedFile::AddressType> slabs;
 
@@ -53,7 +53,7 @@ private:
     friend Serializer &operator << (Serializer &serializer, const Header &header);
 
     struct alignas(64) Slot {
-        Object::Handle handle{0};                       // Immutable once initialized
+        Object::Handle handle{0};               // Immutable once initialized
         ui32 references{0};
         TransactedFile::AddressType offset{0};
         std::atomic<ui32> freeNext{0};          // Treiber freelist link
@@ -68,27 +68,23 @@ private:
     friend Serializer &operator >> (Serializer &serializer, Slot &slot);
     friend Serializer &operator << (Serializer &serializer, const Slot &slot);
 
-    struct Slab {
-        std::vector<Slot> slots;
-
-        Slab (
-            TransactedFile *file,
-            TransactedFile::AddressType &offset,
-            ui32 maxSlots,
-            ui32 baseIndex);
-    };
-
     ui32 slabShift;
     ui32 slabMask;
-    std::atomic<ui32> slotCount{0};
+    std::atomic<ui32> slotCount{1};
     std::atomic<Object::Handle> freeHead{};
-    std::vector<std::atomic<Slab *>> slabs;
+    std::atomic<Slot *> *slabs{nullptr};
     std::atomic<Slot *> dirtyHead{nullptr};
     std::atomic<bool> dirty{false};
     SpinLock spinLock;
 
-    Slab *GetSlab (ui32 index);
-    Slot *GetSlot (ui32 index);
+    std::atomic<Slot *> *AllocSlabs ();
+    void FreeSlabs ();
+    Slot *GetSlab (
+        ui32 index,
+        bool existing);
+    Slot *GetSlot (
+        ui32 index,
+        bool existing);
     Slot *AllocSlot ();
     void FreeSlot (Slot *slot) noexcept;
     void MarkSlotDirty (Slot *slot) noexcept;
@@ -100,14 +96,11 @@ public:
         ui32 maxSlotsPerSlab = DEFAULT_MAX_SLOTS_PER_SLAB);
     ~ObjectDepot ();
 
-    Object::Handle AddObject (TransactedFile::Object *object);
+    void AddObject (TransactedFile::Object::SharedPtr object);
     TransactedFile::Object::SharedPtr GetObject (Object::Handle handle);
     ui32 GetObjectReferences (Object::Handle handle);
     void AddObjectReference (Object::Handle handle);
     void ReleaseObjectReference (Object::Handle handle);
-    void SetObjectOffset (
-        Object::Handle handle,
-        TransactedFile::AddressType offset);
 
     // Serializable
     virtual std::size_t Size (Serializer &serializer) noexcept override;
