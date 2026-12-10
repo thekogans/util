@@ -26,7 +26,7 @@ namespace thekogans {
             0,
             Serializable::TYPE)
         THEKOGANS_UTIL_IMPLEMENT_SERIALIZABLE (
-            thekogans::util::ClonableStringValue,
+            thekogans::util::CloneableStringValue,
             1,
             0,
             Serializable::TYPE)
@@ -36,7 +36,7 @@ namespace thekogans {
             0,
             Serializable::TYPE)
         THEKOGANS_UTIL_IMPLEMENT_SERIALIZABLE_T (
-            thekogans::util::ClonableStringArrayValue,
+            thekogans::util::CloneableStringArrayValue,
             1,
             0,
             Serializable::TYPE)
@@ -46,7 +46,7 @@ namespace thekogans {
             0,
             Serializable::TYPE)
         THEKOGANS_UTIL_IMPLEMENT_SERIALIZABLE_T (
-            thekogans::util::ClonableAddressArrayValue,
+            thekogans::util::CloneableAddressArrayValue,
             1,
             0,
             Serializable::TYPE)
@@ -56,7 +56,7 @@ namespace thekogans {
             0,
             Serializable::TYPE)
         THEKOGANS_UTIL_IMPLEMENT_SERIALIZABLE_T (
-            thekogans::util::ClonableGUIDArrayValue,
+            thekogans::util::CloneableGUIDArrayValue,
             1,
             0,
             Serializable::TYPE)

@@ -38,13 +38,13 @@ namespace thekogans {
             TransactedFile::Object::StaticInit ();
             TransactedFileBTree::Key::StaticInit ();
             StringValue::StaticInit ();
-            ClonableStringValue::StaticInit ();
+            CloneableStringValue::StaticInit ();
             StringArrayValue::StaticInit ();
-            ClonableStringArrayValue::StaticInit ();
+            CloneableStringArrayValue::StaticInit ();
             AddressArrayValue::StaticInit ();
-            ClonableAddressArrayValue::StaticInit ();
+            CloneableAddressArrayValue::StaticInit ();
             GUIDArrayValue::StaticInit ();
-            ClonableGUIDArrayValue::StaticInit ();
+            CloneableGUIDArrayValue::StaticInit ();
         }
     #endif // defined (THEKOGANS_UTIL_TYPE_Static)
 

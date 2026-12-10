@@ -1081,7 +1081,7 @@ namespace thekogans {
                 key = key->Clone ();
                 TransactedFile::AddressType valueOffset = 0;
                 if (!header.IsValueIsObject ()) {
-                    Clonable::SharedPtr clonable = value;
+                    Cloneable::SharedPtr clonable = value;
                     if (clonable != nullptr) {
                         value = clonable->Clone ();
                     }

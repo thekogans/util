@@ -683,7 +683,7 @@ void RunTransactedFileTortureTest (const std::string &dbPath) {
         {
             TransactedFile::Transaction transaction (file.Get ());
 
-            // Ensure two B-trees exist for cross-tree Clonable isolation testing
+            // Ensure two B-trees exist for cross-tree Cloneable isolation testing
             TransactedFileBTree::SharedPtr treeA = registry->GetValue ("treeA");
             if (treeA == nullptr) {
                 treeA = TransactedFile::Object::Create<TransactedFileBTree> (
@@ -709,7 +709,7 @@ void RunTransactedFileTortureTest (const std::string &dbPath) {
 
                     // Reusable external key & clonable value to test copy-on-insert isolation
                     StringKey::SharedPtr reusableKey = new StringKey ();
-                    ClonableStringValue::SharedPtr reusableVal = new ClonableStringValue ();
+                    CloneableStringValue::SharedPtr reusableVal = new CloneableStringValue ();
 
                     for (std::size_t op = 0; op < OPS_PER_THREAD; ++op) {
                         std::size_t keyNum = rng () % 500;
@@ -717,7 +717,7 @@ void RunTransactedFileTortureTest (const std::string &dbPath) {
                         int action = rng () % 10;
 
                         if (action < 4) {
-                            // Insert same reusable key & ClonableStringValue into BOTH trees,
+                            // Insert same reusable key & CloneableStringValue into BOTH trees,
                             // then immediately mutate caller's copies to verify isolation!
                             std::string payload = "val_" + std::to_string (cycle) + "_" + std::to_string (op);
                             reusableKey->key = keyStr;
@@ -854,7 +854,7 @@ void TestTransactedFileBTreeIterators (const std::string &dbPath) {
     // with internal separator keys, partial leaf fills, and multi-level parent stacks.
     TransactedFileBTree::SharedPtr btree =
         TransactedFile::Object::Create<TransactedFileBTree> (
-            file.Get (), 0, StringKey::GetContext (), ClonableStringValue::GetContext (), false, 4);
+            file.Get (), 0, StringKey::GetContext (), CloneableStringValue::GetContext (), false, 4);
     // Insert keys across prefixes: "a_00".."a_19", "b_00".."b_19", "d_00".."d_19"
     // Intentionally omit "c_*" to test missing-key LowerBound / UpperBound!
     for (const char *prefix : {"a_", "b_", "d_"}) {
@@ -864,7 +864,7 @@ void TestTransactedFileBTreeIterators (const std::string &dbPath) {
             expected.emplace_back (buf);
             btree->Insert (
                 new StringKey (buf),
-                new ClonableStringValue (std::string ("val_") + buf));
+                new CloneableStringValue (std::string ("val_") + buf));
         }
     }
     transaction.Commit ();
@@ -963,7 +963,7 @@ void TestTransactedFileBTreeIteratorEdgeCases (const std::string &dbPath) {
         TransactedFile::Transaction transaction (file.Get ());
         TransactedFileBTree::SharedPtr emptyTree =
             TransactedFile::Object::Create<TransactedFileBTree> (
-                file.Get (), 0, StringKey::GetContext (), ClonableStringValue::GetContext (), false, 4);
+                file.Get (), 0, StringKey::GetContext (), CloneableStringValue::GetContext (), false, 4);
         transaction.Commit ();
 
         assert (emptyTree->Begin () == emptyTree->End ());
@@ -985,8 +985,8 @@ void TestTransactedFileBTreeIteratorEdgeCases (const std::string &dbPath) {
         TransactedFile::Transaction transaction (file.Get ());
         TransactedFileBTree::SharedPtr singleTree =
             TransactedFile::Object::Create<TransactedFileBTree> (
-                file.Get (), 0, StringKey::GetContext (), ClonableStringValue::GetContext (), false, 4);
-        singleTree->Insert (new StringKey ("only_key"), new ClonableStringValue ("only_val"));
+                file.Get (), 0, StringKey::GetContext (), CloneableStringValue::GetContext (), false, 4);
+        singleTree->Insert (new StringKey ("only_key"), new CloneableStringValue ("only_val"));
         transaction.Commit ();
 
         TransactedFileBTree::Iterator fwd = singleTree->Begin ();
@@ -1018,12 +1018,12 @@ void TestTransactedFileBTreeIteratorEdgeCases (const std::string &dbPath) {
         {
             TransactedFile::Transaction transaction (file.Get ());
             tree = TransactedFile::Object::Create<TransactedFileBTree> (
-                file.Get (), 0, StringKey::GetContext (), ClonableStringValue::GetContext (), false, 4);
+                file.Get (), 0, StringKey::GetContext (), CloneableStringValue::GetContext (), false, 4);
             for (int i = 0; i < 50; ++i) {
                 char buf[16];
                 std::snprintf (buf, sizeof (buf), "k_%03d", i);
                 keys.emplace_back (buf);
-                tree->Insert (new StringKey (buf), new ClonableStringValue (buf));
+                tree->Insert (new StringKey (buf), new CloneableStringValue (buf));
             }
             transaction.Commit ();
         }

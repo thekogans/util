@@ -24,7 +24,7 @@
 #include "thekogans/util/GUID.h"
 #include "thekogans/util/Serializable.h"
 #include "thekogans/util/ToStringConvertible.h"
-#include "thekogans/util/Clonable.h"
+#include "thekogans/util/Cloneable.h"
 #include "thekogans/util/TransactedFile.h"
 
 namespace thekogans {
@@ -79,25 +79,25 @@ namespace thekogans {
             }
         };
 
-        struct _LIB_THEKOGANS_UTIL_DECL ClonableStringValue :
+        struct _LIB_THEKOGANS_UTIL_DECL CloneableStringValue :
                 public StringValue,
-                public virtual Clonable {
+                public virtual Cloneable {
             /// \brief
             /// StringValue is a \see{Serializable}.
-            THEKOGANS_UTIL_DECLARE_SERIALIZABLE (ClonableStringValue)
+            THEKOGANS_UTIL_DECLARE_SERIALIZABLE (CloneableStringValue)
             /// \brief
             /// StringKey has a private heap to help with memory fragmentation.
-            THEKOGANS_UTIL_IMPLEMENT_GLOBAL_SLAB_ALLOCATOR_FUNCTIONS (ClonableStringValue)
+            THEKOGANS_UTIL_IMPLEMENT_GLOBAL_SLAB_ALLOCATOR_FUNCTIONS (CloneableStringValue)
 
             /// \brief
             /// ctor.
             /// \param[in] value_ std::string to initialize this value with.
-            ClonableStringValue (const std::string &value = std::string ()) :
+            CloneableStringValue (const std::string &value = std::string ()) :
                 StringValue (value) {}
 
-            // Clonable
-            virtual Clonable::SharedPtr Clone () const override {
-                return new ClonableStringValue (value);
+            // Cloneable
+            virtual Cloneable::SharedPtr Clone () const override {
+                return new CloneableStringValue (value);
             }
         };
 
@@ -179,35 +179,35 @@ namespace thekogans {
             }
         };
 
-        /// \struct ClonableArrayValue SerializableValues.h thekogans/util/SerializableValues.h
+        /// \struct CloneableArrayValue SerializableValues.h thekogans/util/SerializableValues.h
         ///
         /// \brief
         template<typename T>
-        struct ClonableArrayValue :
+        struct CloneableArrayValue :
                 public ArrayValue<T>,
-                public virtual Clonable {
+                public virtual Cloneable {
             /// \brief
-            /// ClonableArrayValue is a \see{Serializable}.
-            THEKOGANS_UTIL_DECLARE_SERIALIZABLE (ClonableArrayValue<T>)
+            /// CloneableArrayValue is a \see{Serializable}.
+            THEKOGANS_UTIL_DECLARE_SERIALIZABLE (CloneableArrayValue<T>)
             /// \brief
-            /// ClonableArrayValue has a private heap to help with memory fragmentation.
-            THEKOGANS_UTIL_IMPLEMENT_GLOBAL_SLAB_ALLOCATOR_FUNCTIONS (ClonableArrayValue<T>)
+            /// CloneableArrayValue has a private heap to help with memory fragmentation.
+            THEKOGANS_UTIL_IMPLEMENT_GLOBAL_SLAB_ALLOCATOR_FUNCTIONS (CloneableArrayValue<T>)
 
-            ClonableArrayValue (const std::vector<T> &value = std::vector<T> {}) :
+            CloneableArrayValue (const std::vector<T> &value = std::vector<T> {}) :
                 ArrayValue<T> (value) {}
 
-            // Clonable
-            virtual Clonable::SharedPtr Clone () const override {
-                return new ClonableArrayValue<T> (this->value);
+            // Cloneable
+            virtual Cloneable::SharedPtr Clone () const override {
+                return new CloneableArrayValue<T> (this->value);
             }
         };
 
         using StringArrayValue = ArrayValue<std::string>;
-        using ClonableStringArrayValue = ClonableArrayValue<std::string>;
+        using CloneableStringArrayValue = CloneableArrayValue<std::string>;
         using AddressArrayValue = ArrayValue<TransactedFile::AddressType>;
-        using ClonableAddressArrayValue = ClonableArrayValue<TransactedFile::AddressType>;
+        using CloneableAddressArrayValue = CloneableArrayValue<TransactedFile::AddressType>;
         using GUIDArrayValue = ArrayValue<GUID>;
-        using ClonableGUIDArrayValue = ClonableArrayValue<GUID>;
+        using CloneableGUIDArrayValue = CloneableArrayValue<GUID>;
 
     } // namespace util
 } // namespace thekogans

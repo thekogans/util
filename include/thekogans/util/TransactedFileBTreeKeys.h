@@ -98,8 +98,8 @@ namespace thekogans {
                 serializer << key;
             }
 
-            // Clonable
-            virtual Clonable::SharedPtr Clone () const override {
+            // Cloneable
+            virtual Cloneable::SharedPtr Clone () const override {
                 return new StringKey (key, ignoreCase);
             }
 
@@ -171,8 +171,8 @@ namespace thekogans {
                 serializer << key;
             }
 
-            // Clonable
-            virtual Clonable::SharedPtr Clone () const override {
+            // Cloneable
+            virtual Cloneable::SharedPtr Clone () const override {
                 return new GUIDKey (key, length);
             }
 

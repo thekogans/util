@@ -125,7 +125,17 @@ namespace thekogans {
                     return slot;
                 }
             }
-            return GetSlot (slotCount.fetch_add (1, std::memory_order_relaxed), false);
+            ui32 count = slotCount.load (std::memory_order_acquire);
+            while (count < maxSlots) {
+                if (slotCount.compare_exchange_weak (
+                        count,
+                        count + 1,
+                        std::memory_order_acq_rel,
+                        std::memory_order_acquire)) {
+                    return GetSlot (count, false);
+                }
+            }
+            return nullptr;
         }
 
         void TransactedFile::ObjectDepot::FreeSlot (Slot *slot) noexcept {
@@ -181,6 +191,7 @@ namespace thekogans {
             ui32 maxSlabs,
             ui32 maxSlotsPerSlab) :
             header (Align (maxSlabs), Align (maxSlotsPerSlab)),
+            maxSlots (header.maxSlabs * header.maxSlotsPerSlab),
             slabShift (countr_zero (header.maxSlotsPerSlab)),
             slabMask ((1u << slabShift) - 1),
             slabs (AllocSlabs ()) {}
@@ -200,6 +211,7 @@ namespace thekogans {
                 Slot *slot = AllocSlot ();
                 if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
                     LockGuard<SpinLock> guard (slot->spinLock);
+                    slot->references = 1;
                     slot->offset = object->GetOffset ();
                     slot->object.Reset (object.Get ());
                     object->handle = slot->handle;
@@ -282,6 +294,7 @@ namespace thekogans {
             if (magic == MAGIC32) {
                 FreeSlabs ();
                 serializer >> header;
+                maxSlots = header.maxSlabs * header.maxSlotsPerSlab;
                 slabShift = countr_zero (header.maxSlotsPerSlab);
                 slabMask = (1u << slabShift) - 1;
                 slotCount.store (header.slotCount, std::memory_order_relaxed);

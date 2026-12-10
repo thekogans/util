@@ -15,8 +15,8 @@
 // You should have received a copy of the GNU General Public License
 // along with libthekogans_util. If not, see <http://www.gnu.org/licenses/>.
 
-#if !defined (__thekogans_util_Clonable_h)
-#define __thekogans_util_Clonable_h
+#if !defined (__thekogans_util_Cloneable_h)
+#define __thekogans_util_Cloneable_h
 
 #include "thekogans/util/Config.h"
 #include "thekogans/util/RefCounted.h"
@@ -24,12 +24,12 @@
 namespace thekogans {
     namespace util {
 
-        struct _LIB_THEKOGANS_UTIL_DECL Clonable : public virtual RefCounted {
-            THEKOGANS_UTIL_DECLARE_REF_COUNTED_POINTERS (Clonable)
+        struct _LIB_THEKOGANS_UTIL_DECL Cloneable : public virtual RefCounted {
+            THEKOGANS_UTIL_DECLARE_REF_COUNTED_POINTERS (Cloneable)
             virtual SharedPtr Clone () const = 0;
         };
 
     } // Namespace util
 } // namespace thekogans
 
-#endif // !defined (__thekogans_util_Clonable_h)
+#endif // !defined (__thekogans_util_Cloneable_h)

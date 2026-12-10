@@ -68,6 +68,7 @@ private:
     friend Serializer &operator >> (Serializer &serializer, Slot &slot);
     friend Serializer &operator << (Serializer &serializer, const Slot &slot);
 
+    ui32 maxSlots;
     ui32 slabShift;
     ui32 slabMask;
     std::atomic<ui32> slotCount{1};

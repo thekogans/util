@@ -26,7 +26,7 @@
 #include "thekogans/util/SpinRWLock.h"
 #include "thekogans/util/RWLockGuard.h"
 #include "thekogans/util/Serializable.h"
-#include "thekogans/util/Clonable.h"
+#include "thekogans/util/Cloneable.h"
 #include "thekogans/util/ToStringConvertible.h"
 #include "thekogans/util/Serializer.h"
 #include "thekogans/util/SlabAllocatorImpl.h"
@@ -63,7 +63,7 @@ namespace thekogans {
             /// Key adds order to the \see{Serializable}.
             struct _LIB_THEKOGANS_UTIL_DECL Key :
                     public virtual Serializable,
-                    public Clonable,
+                    public Cloneable,
                     public ToStringConvertible {
                 /// \brief
                 /// Key is a \see{util::DynamicCreatable} abstract base.
