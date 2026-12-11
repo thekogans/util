@@ -241,43 +241,59 @@ namespace thekogans {
         }
 
         void TransactedFile::ObjectDepot::AddObjectReference (Object::Handle handle) {
-            if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
-                THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
-                    "Structural Logic Error: TransactedFile::ObjectDepot::AddSharedRef can only be "
-                    "called during transaction in progress and allocation phases (%s).",
-                    Transaction::phaseName[file->GetTransactionPhase ()]);
-            }
-            Slot *slot = GetSlot (handle.GetIndex (), true);
-            if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
-                LockGuard<SpinLock> guard (slot->spinLock);
-                if (THEKOGANS_UTIL_LIKELY (slot->handle.GetGeneration () == handle.GetGeneration ())) {
-                    ++slot->references;
-                    MarkSlotDirty (slot);
+            if (THEKOGANS_UTIL_LIKELY (handle)) {
+                if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
+                    THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
+                        "Structural Logic Error: TransactedFile::ObjectDepot::AddSharedRef can only be "
+                        "called during transaction in progress and allocation phases (%s).",
+                        Transaction::phaseName[file->GetTransactionPhase ()]);
+                }
+                Slot *slot = GetSlot (handle.GetIndex (), true);
+                if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
+                    LockGuard<SpinLock> guard (slot->spinLock);
+                    if (THEKOGANS_UTIL_LIKELY (slot->handle.GetGeneration () == handle.GetGeneration ())) {
+                        ++slot->references;
+                        MarkSlotDirty (slot);
+                    }
+                    else {
+                    }
+                }
+                else {
                 }
             }
         }
 
         void TransactedFile::ObjectDepot::ReleaseObjectReference (Object::Handle handle) {
-            if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
-                THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
-                    "Structural Logic Error: TransactedFile::ObjectDepot::ReleaseSharedRef can only be "
-                    "called during transaction in progress and allocation phases (%s).",
-                    Transaction::phaseName[file->GetTransactionPhase ()]);
-            }
-            AddressType offset{0};
-            Slot *slot = GetSlot (handle.GetIndex (), true);
-            if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
-                LockGuard<SpinLock> guard (slot->spinLock);
-                if (THEKOGANS_UTIL_LIKELY (slot->handle.GetGeneration () == handle.GetGeneration ())) {
-                    THEKOGANS_UTIL_ASSERT (slot->references > 0, "Underflow in ReleaseReference.");
-                    if (slot->references > 0 && --slot->references == 0) {
-                        offset = slot->offset;
-                        FreeSlot (slot);
+            if (THEKOGANS_UTIL_LIKELY (handle)) {
+                if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
+                    THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
+                        "Structural Logic Error: TransactedFile::ObjectDepot::ReleaseSharedRef can only be "
+                        "called during transaction in progress and allocation phases (%s).",
+                        Transaction::phaseName[file->GetTransactionPhase ()]);
+                }
+                AddressType offset{0};
+                Slot *slot = GetSlot (handle.GetIndex (), true);
+                if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
+                    LockGuard<SpinLock> guard (slot->spinLock);
+                    if (THEKOGANS_UTIL_LIKELY (slot->handle.GetGeneration () == handle.GetGeneration ())) {
+                        THEKOGANS_UTIL_ASSERT (slot->references > 0, "Underflow in ReleaseReference.");
+                        if (slot->references > 0) {
+                            if (--slot->references == 0) {
+                                offset = slot->offset;
+                                FreeSlot (slot);
+                            }
+                        }
+                        else {
+                        }
+                    }
+                    else {
                     }
                 }
-            }
-            if (offset != 0) {
-                Object::DestroyObject (file, offset);
+                else {
+                }
+                if (offset != 0) {
+                    Object::DestroyObject (file, offset);
+                }
             }
         }
 

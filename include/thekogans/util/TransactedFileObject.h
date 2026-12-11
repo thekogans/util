@@ -151,6 +151,35 @@ struct _LIB_THEKOGANS_UTIL_DECL Object :
         constexpr bool operator != (const Address &other) const noexcept {
             return value != other.value;
         }
+
+        void Retain (
+                TransactedFile *file,
+                Object *object = nullptr,
+                Subscriber<ObjectEvents> *subscriber = nullptr) const {
+            if (IsHandle ()) {
+                file->GetObjectDepot ()->AddObjectReference (GetHandle ());
+            }
+            else if (object != nullptr && subscriber != nullptr) {
+                object->Producer<ObjectEvents>::Subscribe (*subscriber);
+            }
+        }
+
+        void Release (
+                TransactedFile *file,
+                Object *object = nullptr,
+                Subscriber<ObjectEvents> *subscriber = nullptr) const {
+            if (IsHandle ()) {
+                file->GetObjectDepot ()->ReleaseObjectReference (GetHandle ());
+            }
+            else {
+                if (object != nullptr && subscriber != nullptr) {
+                    object->Producer<ObjectEvents>::Unsubscribe (*subscriber);
+                }
+                if (GetOffset () != 0) {
+                    Object::DestroyObject (file, GetOffset ());
+                }
+            }
+        }
     };
     static_assert (sizeof (Address) == Address::SIZE);
     static_assert (std::atomic<Address>::is_always_lock_free);
