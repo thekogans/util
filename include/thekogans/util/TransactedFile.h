@@ -69,7 +69,7 @@ namespace thekogans {
             // Broadcast for terminal file destructions
             virtual void OnTransactedFileOffsetDestroyed (
                 TransactedFile */*file*/,
-                PageMap64::AddressType /*offset*/) noexcept {}
+                PageMap64::OffsetType /*offset*/) noexcept {}
         };
 
     #if defined (THEKOGANS_UTIL_TYPE_Static)
@@ -139,8 +139,8 @@ namespace thekogans {
                 public Producer<TransactedFileStructureEvents> {
             THEKOGANS_UTIL_DECLARE_REF_COUNTED_POINTERS (TransactedFile)
 
-            using AddressType = PageMap64::AddressType;
-            static constexpr std::size_t AddressTypeSize = PageMap64::AddressTypeSize;
+            using OffsetType = PageMap64::OffsetType;
+            static constexpr std::size_t OffsetTypeSize = PageMap64::OffsetTypeSize;
             using SizeType = PageMap64::SizeType;
             static constexpr std::size_t SizeTypeSize = PageMap64::SizeTypeSize;
 
@@ -236,7 +236,7 @@ namespace thekogans {
                 std::size_t bitsPerSegment = 32,
                 std::size_t bitsPerLevel = 8,
                 std::size_t bitsPerPage = 20,
-                std::size_t bitsPerAddress = BitWidth<AddressType>::value);
+                std::size_t bitsPerAddress = BitWidth<OffsetType>::value);
 
             /// \brief
             /// Return the file path.
@@ -256,7 +256,7 @@ namespace thekogans {
             /// \brief
             /// Return the maximum address space offset.
             /// \return maxOffset.
-            inline AddressType GetMaxOffset () const {
+            inline OffsetType GetMaxOffset () const {
                 return PageMap64::GetMaxOffset ();
             }
 
@@ -329,7 +329,7 @@ namespace thekogans {
             /// \param[in] count Number of bytes to read.
             /// \return Number of bytes actually read.
             virtual SizeType ReadPage (
-                    AddressType offset,
+                    OffsetType offset,
                     void *buffer,
                     SizeType count) override {
                 File::Seek (offset, SEEK_SET);
@@ -342,7 +342,7 @@ namespace thekogans {
             /// \param[in] count Number of bytes to write.
             /// \return Number of bytes actually written.
             virtual SizeType WritePage (
-                    AddressType offset,
+                    OffsetType offset,
                     const void *buffer,
                     SizeType count) override {
                 File::Seek (offset, SEEK_SET);
@@ -383,6 +383,19 @@ namespace thekogans {
                 const TransactedFile::Block &block1,
                 const TransactedFile::Block &block2) noexcept {
             return block1.GetOffset () >= block2.GetOffset ();
+        }
+
+        inline Serializer &operator >> (
+                Serializer &serializer,
+                TransactedFile::Object::Address &address) {
+            serializer >> address.value;
+            return serializer;
+        }
+        inline Serializer &operator << (
+                Serializer &serializer,
+                const TransactedFile::Object::Address &address) {
+            serializer << address.value;
+            return serializer;
         }
 
         _LIB_THEKOGANS_UTIL_DECL TransactedFile::ObjectRange & _LIB_THEKOGANS_UTIL_API operator >> (

@@ -54,7 +54,7 @@ namespace thekogans {
         /// walks for requests with sufficiently close addresses. Pages maintain a dirty flag
         /// which is used by the Log and Flush methods to move pages back and forth to and from
         /// the \see{Serializer} and \see{PageSource}. Finally, Shrink is used to clip pages
-        /// outside the new address space size. The following knobs; AddressType, bitsPerAddress,
+        /// outside the new address space size. The following knobs; OffsetType, bitsPerAddress,
         /// bitsPerSegment, bitsPerLevel and bitsPerPage, allow you to tune the address space
         /// very precisely given your particular performance requirements. Specifying exactly
         /// how many levels deep to make the multi way tree, which directly affects tree walk
@@ -65,7 +65,7 @@ namespace thekogans {
         ///
         /// Ex:
         ///
-        /// AddressType = ui32
+        /// OffsetType = ui32
         /// bitsPerAddress = 22
         /// bitsPerSegment = 16
         /// bitsPerLevel = 6
@@ -88,7 +88,7 @@ namespace thekogans {
         ///
         /// Ex:
         ///
-        /// AddressType = ui32
+        /// OffsetType = ui32
         /// bitsPerAddress = 32
         /// bitsPerSegment = 32
         /// bitsPerLevel = 0
@@ -111,7 +111,7 @@ namespace thekogans {
         ///
         /// Ex:
         ///
-        /// AddressType = ui32
+        /// OffsetType = ui32
         /// bitsPerAddress = 32
         /// bitsPerSegment = 20
         /// bitsPerLevel = 6
@@ -135,7 +135,7 @@ namespace thekogans {
         ///
         /// Ex:
         ///
-        /// AddressType = ui64
+        /// OffsetType = ui64
         /// bitsPerAddress = 64
         /// bitsPerSegment = 32
         /// bitsPerLevel = 8
@@ -159,7 +159,7 @@ namespace thekogans {
         ///
         /// Ex:
         ///
-        /// AddressType = ui64
+        /// OffsetType = ui64
         /// bitsPerAddress = 64
         /// bitsPerSegment = 34
         /// bitsPerLevel = 10
@@ -183,7 +183,7 @@ namespace thekogans {
         ///
         /// Ex:
         ///
-        /// AddressType = ui128
+        /// OffsetType = ui128
         /// bitsPerAddress = 128
         /// bitsPerSegment = 32
         /// bitsPerLevel = 12
@@ -222,10 +222,10 @@ namespace thekogans {
             /// \brief
             /// Rename T to something more appropriate that's
             /// visible outside the template.
-            using AddressType = T;
+            using OffsetType = T;
             /// \brief
-            /// Size of AddressType in bytes.
-            static constexpr std::size_t AddressTypeSize = Width<AddressType>::value;
+            /// Size of OffsetType in bytes.
+            static constexpr std::size_t OffsetTypeSize = Width<OffsetType>::value;
             /// \brief
             /// Alias for T. In our world address type and size type are the same type.
             using SizeType = T;
@@ -274,7 +274,7 @@ namespace thekogans {
                 /// \param[in] count Number of bytes to read.
                 /// \return Number of bytes actually read.
                 virtual SizeType ReadPage (
-                    AddressType /*offset*/,
+                    OffsetType /*offset*/,
                     void * /*buffer*/,
                     SizeType /*count*/) = 0;
                 /// \brief
@@ -284,7 +284,7 @@ namespace thekogans {
                 /// \param[in] count Number of bytes to write.
                 /// \return Number of bytes actually written.
                 virtual SizeType WritePage (
-                    AddressType /*offset*/,
+                    OffsetType /*offset*/,
                     const void * /*buffer*/,
                     SizeType /*count*/) = 0;
             };
@@ -304,7 +304,7 @@ namespace thekogans {
             const std::size_t bitsPerAddress;
             /// \brief
             /// This is the very last valid address space offset (before it overflows).
-            const AddressType maxOffset;
+            const OffsetType maxOffset;
             /// \brief
             /// Number of children per \see{Internal} node in bytes.
             const std::size_t nodesPerInternal;
@@ -315,13 +315,13 @@ namespace thekogans {
             /// \see{Segment} mask to use by the address disassembly
             /// engine as a final \see{Page} address resolution step
             /// in \see{GetPage}.
-            const AddressType segmentMask;
+            const OffsetType segmentMask;
             /// \brief
             /// \see{Page} size in bytes.
             const std::size_t pageSize;
             /// \brief
             /// Mask to use to isolate the part of the offset that lies within page.
-            const AddressType pageMask;
+            const OffsetType pageMask;
             /// \brief
             /// Level bit shift count to prime the address
             /// disassembly engine in preparation for a tree
@@ -329,7 +329,7 @@ namespace thekogans {
             const std::size_t levelShift;
             /// \brief
             /// Level mask to work with the levelShift above.
-            const AddressType levelMask;
+            const OffsetType levelMask;
             /// \brief
             /// \see{SlabAllocatorImpl} for allocating \see{Internal} nodes.
             SlabAllocatorImpl internalAllocator;
@@ -453,7 +453,7 @@ namespace thekogans {
 
                 /// \brief
                 /// Page offset.
-                const AddressType offset;
+                const OffsetType offset;
                 /// \brief
                 /// Page data.
                 /// NOTE: The pointer is const, not the data it's pointing too.
@@ -473,7 +473,7 @@ namespace thekogans {
                 /// with a \see{PageSource}, it will read it's bits from it.
                 Page (PageMap &pageMap,
                         std::size_t index,
-                        AddressType offset_,
+                        OffsetType offset_,
                         PageSource *pageSource) :
                         Node (pageMap, index),
                         offset (offset_),
@@ -598,7 +598,7 @@ namespace thekogans {
                 static Node *Alloc (
                         PageMap &pageMap,
                         std::size_t index,
-                        AddressType offset,
+                        OffsetType offset,
                         PageSource *pageSource) {
                     Page *page = new Page (pageMap, index, offset, pageSource);
                     page->AddRef ();
@@ -987,20 +987,20 @@ namespace thekogans {
                     bitsPerPage (bitsPerPage_),
                     bitsPerAddress (bitsPerAddress_),
                     maxOffset (
-                        bitsPerAddress == BitWidth<AddressType>::value ?
-                            ~static_cast<AddressType> (0) : ((static_cast<AddressType> (1) << bitsPerAddress) - 1)),
+                        bitsPerAddress == BitWidth<OffsetType>::value ?
+                            ~static_cast<OffsetType> (0) : ((static_cast<OffsetType> (1) << bitsPerAddress) - 1)),
                     nodesPerInternal (1 << bitsPerLevel),
                     pagesPerSegment (1 << (bitsPerSegment - bitsPerPage)),
-                    segmentMask ((static_cast<AddressType> (1) << bitsPerSegment) - 1),
+                    segmentMask ((static_cast<OffsetType> (1) << bitsPerSegment) - 1),
                     pageSize (1 << bitsPerPage),
                     pageMask (pageSize - 1),
                     levelShift (bitsPerAddress - bitsPerLevel),
-                    levelMask (((static_cast<AddressType> (1) << bitsPerLevel) - 1) << levelShift),
+                    levelMask (((static_cast<OffsetType> (1) << bitsPerLevel) - 1) << levelShift),
                     internalAllocator (Internal::Size (nodesPerInternal), internalNodesPerPage, internalNodesPerPage / 4),
                     segmentAllocator (Segment::Size (pagesPerSegment), segmentNodesPerPage, segmentNodesPerPage / 4),
                     pageAllocator (pageAlignment, allocator) {
                 // Validate input.
-                if (THEKOGANS_UTIL_UNLIKELY (bitsPerAddress == 0 || bitsPerAddress > BitWidth<AddressType>::value ||
+                if (THEKOGANS_UTIL_UNLIKELY (bitsPerAddress == 0 || bitsPerAddress > BitWidth<OffsetType>::value ||
                         bitsPerSegment == 0 || bitsPerSegment > bitsPerAddress ||
                         // bitsPerLevel is allowed to be 0.
                         /*bitsPerLevel == 0 ||*/ bitsPerLevel > (bitsPerAddress - bitsPerSegment) ||
@@ -1024,7 +1024,7 @@ namespace thekogans {
             /// \brief
             /// Return the maximum address space offset.
             /// \return maxOffset.
-            inline AddressType GetMaxOffset () const {
+            inline OffsetType GetMaxOffset () const {
                 return maxOffset;
             }
 
@@ -1054,7 +1054,7 @@ namespace thekogans {
             /// where \see{Page} bits come from.
             /// \return \see{Page} that contains the given offset.
             typename Page::SharedPtr GetPage (
-                    AddressType offset,
+                    OffsetType offset,
                     PageSource *pageSource) {
                 // Quick bounds check.
                 if (THEKOGANS_UTIL_UNLIKELY (offset > maxOffset)) {
@@ -1070,7 +1070,7 @@ namespace thekogans {
                     // virtual tree walk.
                     // Begging the compiler to put these in to registers.
                     std::size_t levelShift_ = levelShift;
-                    AddressType levelMask_ = levelMask;
+                    OffsetType levelMask_ = levelMask;
                     // We begin the tree walk with the root node and take a
                     // bite off the levels portion of the address at every loop
                     // step, as we step internal structure nodes on our way
@@ -1115,7 +1115,7 @@ namespace thekogans {
             /// \param[in] count Number of bytes to read.
             /// \return Number of bytes actually read.
             SizeType Read (
-                    AddressType offset,
+                    OffsetType offset,
                     PageSource *pageSource,
                     void *buffer,
                     SizeType count) {
@@ -1125,7 +1125,7 @@ namespace thekogans {
                     while (count > 0) {
                         typename Page::SharedPtr page = GetPage (offset, pageSource);
                         // No need to check for nullptr here as we do our own bounds check.
-                        AddressType pageOffset = offset - page->offset;
+                        OffsetType pageOffset = offset - page->offset;
                         // Calculate the amount we can read from this page...
                         SizeType countToRead = MIN (pageSize - pageOffset, count);
                         std::memcpy (ptr, page->data + pageOffset, countToRead);
@@ -1151,7 +1151,7 @@ namespace thekogans {
             /// \param[in] count Number of bytes to write.
             /// \return Number of bytes actually written.
             SizeType Write (
-                    AddressType offset,
+                    OffsetType offset,
                     PageSource *pageSource,
                     const void *buffer,
                     SizeType count) {
@@ -1162,7 +1162,7 @@ namespace thekogans {
                     while (count > 0) {
                         typename Page::SharedPtr page = GetPage (offset, pageSource);
                         // No need to check for nullptr here as we do our own bounds check.
-                        AddressType pageOffset = offset - page->offset;
+                        OffsetType pageOffset = offset - page->offset;
                         // Calculate the amount we can write to this page...
                         SizeType countToWrite = MIN (pageSize - pageOffset, count);
                         std::memcpy (page->data + pageOffset, ptr, countToWrite);
@@ -1244,14 +1244,14 @@ namespace thekogans {
             }
 
         private:
-            inline std::size_t GetCacheSlot (AddressType offset) const noexcept {
+            inline std::size_t GetCacheSlot (OffsetType offset) const noexcept {
                 return (offset >> bitsPerPage) & PAGE_CACHE_MASK;
             }
             /// \brief
             /// Given a page offset (offset & ~pageMask), look up the corresponding page is in the cache.
             /// \param[in] offset A page offset to look up.
             /// \return The corresponding page, nullptr if not in the cache.
-            inline Page *LookupCachedPage (AddressType offset) const noexcept {
+            inline Page *LookupCachedPage (OffsetType offset) const noexcept {
                 Page *page = pageCache[GetCacheSlot (offset)];
                 return (page != nullptr && page->offset == offset) ? page : nullptr;
             }

@@ -66,11 +66,11 @@ namespace thekogans {
             /// Allocate a block.
             /// \param[in] size Size of block to allocate.
             /// \return Offset to the allocated block.
-            virtual TransactedFile::AddressType Alloc (TransactedFile::SizeType size) override;
+            virtual TransactedFile::OffsetType Alloc (TransactedFile::SizeType size) override;
             /// \brief
             /// Free a previously Alloc(ated) block.
             /// \param[in] offset Offset of block to free.
-            virtual void Free (TransactedFile::AddressType offset) override;
+            virtual void Free (TransactedFile::OffsetType offset) override;
             /// \brief
             /// Resize a block. Make it bigger or smaller.
             /// \param[in] offset Offset of \see{Block} to resize.
@@ -79,16 +79,16 @@ namespace thekogans {
             /// \return If newSize is greater than current size, return the
             /// new \see{Block} offset. If not, return the old \see{Block}
             /// offset.
-            virtual TransactedFile::AddressType Realloc (
-                TransactedFile::AddressType offset,
+            virtual TransactedFile::OffsetType Realloc (
+                TransactedFile::OffsetType offset,
                 TransactedFile::SizeType newSize,
                 bool moveData = true) override;
 
             virtual std::size_t GetFreeList (std::vector<TransactedFile::Allocator::BlockInfo> &freeList) const override;
 
         private:
-            TransactedFile::AddressType AllocNode ();
-            void FreeNode (TransactedFile::AddressType offset);
+            TransactedFile::OffsetType AllocNode ();
+            void FreeNode (TransactedFile::OffsetType offset);
 
             friend struct TransactedFileBTreeAllocatorBTree;
             friend struct TransactedFileBTreeAllocatorBTree::Node;

@@ -271,7 +271,7 @@ namespace thekogans {
                         "called during transaction in progress and allocation phases (%s).",
                         Transaction::phaseName[file->GetTransactionPhase ()]);
                 }
-                AddressType offset{0};
+                OffsetType offset{0};
                 Slot *slot = GetSlot (handle.GetIndex (), true);
                 if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
                     LockGuard<SpinLock> guard (slot->spinLock);
@@ -334,7 +334,7 @@ namespace thekogans {
 
         void TransactedFile::ObjectDepot::FreeObject (
                 TransactedFile *file,
-                AddressType offset) {
+                OffsetType offset) {
             if (THEKOGANS_UTIL_LIKELY (file != nullptr && offset != 0)) {
                 ObjectRange range (file, offset);
                 Header header;

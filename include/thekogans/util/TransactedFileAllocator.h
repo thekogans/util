@@ -37,11 +37,11 @@ struct _LIB_THEKOGANS_UTIL_DECL Allocator : public virtual RefCounted {
     /// Allocate a block.
     /// \param[in] size Size of block to allocate.
     /// \return Offset to the allocated block.
-    virtual AddressType Alloc (SizeType size) = 0;
+    virtual OffsetType Alloc (SizeType size) = 0;
     /// \brief
     /// Free a previously Alloc(ated) block.
     /// \param[in] offset Offset of block to free.
-    virtual void Free (AddressType offset) = 0;
+    virtual void Free (OffsetType offset) = 0;
     /// \brief
     /// Resize a block. Make it bigger or smaller.
     /// \param[in] offset Offset of \see{Block} to resize.
@@ -50,19 +50,19 @@ struct _LIB_THEKOGANS_UTIL_DECL Allocator : public virtual RefCounted {
     /// \return If newSize is greater than current size, return the
     /// new \see{Block} offset. If not, return the old \see{Block}
     /// offset.
-    virtual AddressType Realloc (
-        AddressType offset,
+    virtual OffsetType Realloc (
+        OffsetType offset,
         SizeType newSize,
         bool moveData = true) = 0;
 
-    using BlockInfo = std::pair<AddressType, SizeType>;
+    using BlockInfo = std::pair<OffsetType, SizeType>;
     virtual std::size_t GetFreeList (std::vector<BlockInfo> &freeList) const = 0;
 
 protected:
-    inline AddressType GrowFile (
+    inline OffsetType GrowFile (
             TransactedFile *file,
             SizeType blockSize) noexcept {
-        AddressType offset = file->size + Block::HEADER_SIZE;
+        OffsetType offset = file->size + Block::HEADER_SIZE;
         file->size += blockSize;
         return offset;
     }

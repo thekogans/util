@@ -25,14 +25,14 @@ namespace thekogans {
 
         THEKOGANS_UTIL_IMPLEMENT_TRANSACTED_FILE_OBJECT (thekogans::util::TransactedFileBTreeAllocator, 1, 0)
 
-        TransactedFile::AddressType TransactedFileBTreeAllocator::Alloc (TransactedFile::SizeType size) {
+        TransactedFile::OffsetType TransactedFileBTreeAllocator::Alloc (TransactedFile::SizeType size) {
             if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
                 THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
                     "Structural Logic Error: Blocks can only be allocated during transaction "
                     "in progress and allocation phases (%s).",
                     TransactedFile::Transaction::phaseName[file->GetTransactionPhase ()]);
             }
-            TransactedFile::AddressType offset = 0;
+            TransactedFile::OffsetType offset = 0;
             if (THEKOGANS_UTIL_LIKELY (size > 0)) {
                 if (THEKOGANS_UTIL_UNLIKELY (size < TransactedFile::MIN_USER_DATA_SIZE)) {
                     size = TransactedFile::MIN_USER_DATA_SIZE;
@@ -45,7 +45,7 @@ namespace thekogans {
                     TransactedFile::Block block (file, header.freeNodeOffset);
                     block.Read ();
                     if (block.IsFree () && block.IsAllocatorBlock ()) {
-                        TransactedFile::Range range (file, header.freeNodeOffset, TransactedFile::AddressTypeSize);
+                        TransactedFile::Range range (file, header.freeNodeOffset, TransactedFile::OffsetTypeSize);
                         range >> header.freeNodeOffset;
                         SetDirty ();
                     }
@@ -92,7 +92,7 @@ namespace thekogans {
                     //               |               |
                     //          result.offset  page boundary
                     //
-                    // TransactedFile::AddressType pageOffset = result.offset & file->GetPageMask ();
+                    // TransactedFile::OffsetType pageOffset = result.offset & file->GetPageMask ();
                     // TransactedFile::SizeType remainder = file->GetPageSize () - pageOffset;
                     // prev.offset = result.offset;
                     // prev.size = remainder - Block::HEADER_SIZE;
@@ -112,7 +112,7 @@ namespace thekogans {
                     TransactedFile::SizeType remainder = result.size - size;
                     if (remainder >= TransactedFile::MIN_BLOCK_SIZE) {
                         // Check to see if the block would straddle a page boundary...
-                        TransactedFile::AddressType pageOffset = result.offset & file->GetPageMask ();
+                        TransactedFile::OffsetType pageOffset = result.offset & file->GetPageMask ();
                         if (THEKOGANS_UTIL_UNLIKELY (pageOffset + size + TransactedFile::Block::HEADER_SIZE > file->GetPageSize ())) {
                             // ...it would. Now check to see if the block would fit aligned...
                             remainder = file->GetPageSize () - pageOffset;
@@ -220,7 +220,7 @@ namespace thekogans {
             return offset;
         }
 
-        void TransactedFileBTreeAllocator::Free (TransactedFile::AddressType offset) {
+        void TransactedFileBTreeAllocator::Free (TransactedFile::OffsetType offset) {
             if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
                 THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
                     "Structural Logic Error: Blocks can only be freed during transaction "
@@ -239,7 +239,7 @@ namespace thekogans {
                 TransactedFile::Block block (file, offset);
                 block.Read ();
                 if (THEKOGANS_UTIL_LIKELY (!block.IsFree ())) {
-                    TransactedFile::AddressType clearOffset = block.GetOffset ();
+                    TransactedFile::OffsetType clearOffset = block.GetOffset ();
                     TransactedFile::SizeType clearLength = block.GetSize ();
                     // Consolidate adjacent free blocks.
                     TransactedFile::Block prev (file);
@@ -311,8 +311,8 @@ namespace thekogans {
             }
         }
 
-        TransactedFile::AddressType TransactedFileBTreeAllocator::Realloc (
-                TransactedFile::AddressType offset,
+        TransactedFile::OffsetType TransactedFileBTreeAllocator::Realloc (
+                TransactedFile::OffsetType offset,
                 TransactedFile::SizeType size,
                 bool moveData) {
             if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
@@ -445,12 +445,12 @@ namespace thekogans {
                 const Key &key = it.GetKey ();
                 freeList.emplace_back (key.offset, key.size);
             }
-            std::unordered_set<TransactedFile::AddressType> visitedFreeNodeOffsets;
-            TransactedFile::AddressType freeNodeOffset = header.freeNodeOffset;
+            std::unordered_set<TransactedFile::OffsetType> visitedFreeNodeOffsets;
+            TransactedFile::OffsetType freeNodeOffset = header.freeNodeOffset;
             while (freeNodeOffset != 0) {
                 if (THEKOGANS_UTIL_LIKELY (visitedFreeNodeOffsets.insert (freeNodeOffset).second)) {
                     freeList.emplace_back (freeNodeOffset, nodeBlockSize);
-                    TransactedFile::Range range (file, freeNodeOffset, TransactedFile::AddressTypeSize);
+                    TransactedFile::Range range (file, freeNodeOffset, TransactedFile::OffsetTypeSize);
                     range >> freeNodeOffset;
                 }
                 else {
@@ -463,14 +463,14 @@ namespace thekogans {
             return freeList.size ();
         }
 
-        TransactedFile::AddressType TransactedFileBTreeAllocator::AllocNode () {
-            TransactedFile::AddressType offset = 0;
+        TransactedFile::OffsetType TransactedFileBTreeAllocator::AllocNode () {
+            TransactedFile::OffsetType offset = 0;
             if (header.freeNodeOffset != 0) {
                 offset = header.freeNodeOffset;
                 TransactedFile::Block block (file, offset);
                 block.Read ();
                 if (THEKOGANS_UTIL_LIKELY (block.IsFree () && block.IsAllocatorBlock ())) {
-                    TransactedFile::Range range (file, block.GetOffset (), TransactedFile::AddressTypeSize);
+                    TransactedFile::Range range (file, block.GetOffset (), TransactedFile::OffsetTypeSize);
                     range >> header.freeNodeOffset;
                     SetDirty ();
                 }
@@ -493,7 +493,7 @@ namespace thekogans {
             return offset;
         }
 
-        void TransactedFileBTreeAllocator::FreeNode (TransactedFile::AddressType offset) {
+        void TransactedFileBTreeAllocator::FreeNode (TransactedFile::OffsetType offset) {
             if (offset != 0) {
                 TransactedFile::Block block (file, offset);
                 block.Read ();

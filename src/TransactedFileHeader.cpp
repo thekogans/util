@@ -171,7 +171,7 @@ namespace thekogans {
 
         void TransactedFile::Header::Init (
                 TransactedFile *file,
-                TransactedFile::AddressType offset) noexcept {
+                TransactedFile::OffsetType offset) noexcept {
             THEKOGANS_UTIL_ASSERT (offset == 0 || offset == BLOCK_OFFSET,
                 "Violated Structural Invariant: Header offset must be @" THEKOGANS_UTIL_UI64_FORMAT, offset);
             Object::Init (file, offset);

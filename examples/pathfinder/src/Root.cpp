@@ -261,8 +261,8 @@ namespace thekogans {
                 util::Serializer &serializer,
                 Root::SharedPtr &root) {
             std::string path;
-            util::TransactedFile::AddressType pathBTreeOffset;
-            util::TransactedFile::AddressType componentBTreeOffset;
+            util::TransactedFile::OffsetType pathBTreeOffset;
+            util::TransactedFile::OffsetType componentBTreeOffset;
             bool active;
             serializer >> path >> pathBTreeOffset >> componentBTreeOffset >> active;
             root.Reset (new Root (path, pathBTreeOffset, componentBTreeOffset, active));

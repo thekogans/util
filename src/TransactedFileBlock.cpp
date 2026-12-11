@@ -31,10 +31,10 @@ namespace thekogans {
 
             bool PeekRawHeader (
                     TransactedFile *file,
-                    TransactedFile::AddressType off,
+                    TransactedFile::OffsetType off,
                     RawHeader &out) noexcept {
                 try {
-                    const TransactedFile::AddressType fileSize = file->GetSizeEx ();
+                    const TransactedFile::OffsetType fileSize = file->GetSizeEx ();
                     if (off + TransactedFile::Block::HEADER_SIZE > fileSize) {
                         return false;
                     }
@@ -49,12 +49,12 @@ namespace thekogans {
 
             void DumpSpan (
                     TransactedFile *file,
-                    TransactedFile::AddressType start,
-                    TransactedFile::AddressType length,
+                    TransactedFile::OffsetType start,
+                    TransactedFile::OffsetType length,
                     std::size_t maxBytes,
                 std::string &out) noexcept {
                 try {
-                    const TransactedFile::AddressType fileSize = file->GetSizeEx ();
+                    const TransactedFile::OffsetType fileSize = file->GetSizeEx ();
                     if (start >= fileSize || length == 0) {
                         return;
                     }
@@ -79,7 +79,7 @@ namespace thekogans {
                             "... (" THEKOGANS_UTIL_UI64_FORMAT " bytes omitted) ...\n",
                             length - maxBytes);
                         {
-                            const TransactedFile::AddressType tailStart = start + length - half;
+                            const TransactedFile::OffsetType tailStart = start + length - half;
                             TransactedFile::Range tail (file, tailStart, half);
                             if (tail.GetDataAvailable () > 0) {
                                 out += FormatString ("@ 0x" THEKOGANS_UTIL_UI64_HEX_FORMAT " (tail):\n", tailStart);
@@ -95,7 +95,7 @@ namespace thekogans {
 
             std::string BuildCorruptionContext (
                     TransactedFile *file,
-                    TransactedFile::AddressType offset,
+                    TransactedFile::OffsetType offset,
                     bool isHeader) noexcept {
                 constexpr std::size_t HSIZE = TransactedFile::Block::HEADER_SIZE;
                 constexpr std::size_t MAX_BLOCK_DUMP = 512; // 256 head + 256 tail when clamped
@@ -103,8 +103,8 @@ namespace thekogans {
 
                 std::string out;
                 try {
-                    const TransactedFile::AddressType fileSize = file->GetSizeEx ();
-                    const TransactedFile::AddressType heapStart =
+                    const TransactedFile::OffsetType fileSize = file->GetSizeEx ();
+                    const TransactedFile::OffsetType heapStart =
                         TransactedFile::Header::BLOCK_OFFSET - HSIZE;
 
                     out += FormatString (
@@ -117,11 +117,11 @@ namespace thekogans {
 
                     if (!isHeader) {
                         out += "--- CURRENT BLOCK (Footer corrupt) ---\n";
-                        const TransactedFile::AddressType scanStart =
+                        const TransactedFile::OffsetType scanStart =
                             offset > MAX_BLOCK_DUMP ? std::max (heapStart, offset - MAX_BLOCK_DUMP) : heapStart;
                         DumpSpan (file, scanStart, (offset + HSIZE) - scanStart, MAX_BLOCK_DUMP, out);
 
-                        const TransactedFile::AddressType nextLead = offset + HSIZE;
+                        const TransactedFile::OffsetType nextLead = offset + HSIZE;
                         RawHeader nextHdr;
                         if (PeekRawHeader (file, nextLead, nextHdr)) {
                             out += FormatString (
@@ -140,9 +140,9 @@ namespace thekogans {
                     out += "--- PREV BLOCK ---\n";
                     RawHeader prevFoot;
                     if (offset >= heapStart + 2 * HSIZE && PeekRawHeader (file, offset - HSIZE, prevFoot)) {
-                        const TransactedFile::AddressType prevTotal = prevFoot.size + 2 * HSIZE;
+                        const TransactedFile::OffsetType prevTotal = prevFoot.size + 2 * HSIZE;
                         if (offset >= heapStart + prevTotal) {
-                            const TransactedFile::AddressType prevLead = offset - prevTotal;
+                            const TransactedFile::OffsetType prevLead = offset - prevTotal;
                             out += FormatString (
                                 "(flags: 0x%x, size: " THEKOGANS_UTIL_UI64_FORMAT ")\n",
                                 prevFoot.flags.flags, prevFoot.size);
@@ -153,7 +153,7 @@ namespace thekogans {
                         }
                     }
                     else {
-                        const TransactedFile::AddressType rawStart =
+                        const TransactedFile::OffsetType rawStart =
                             offset > FALLBACK_WINDOW ? std::max (heapStart, offset - FALLBACK_WINDOW) : heapStart;
                         DumpSpan (file, rawStart, offset - rawStart, FALLBACK_WINDOW, out);
                     }
@@ -162,9 +162,9 @@ namespace thekogans {
                     DumpSpan (file, offset, MAX_BLOCK_DUMP, MAX_BLOCK_DUMP, out);
 
                     // Probe forward for the next surviving SRAF bookend
-                    const TransactedFile::AddressType scanLimit =
+                    const TransactedFile::OffsetType scanLimit =
                         std::min (fileSize, offset + MAX_BLOCK_DUMP);
-                    for (TransactedFile::AddressType probe = offset + HSIZE;
+                    for (TransactedFile::OffsetType probe = offset + HSIZE;
                          probe + HSIZE <= scanLimit;
                          ++probe) {
                         RawHeader probeHdr;
@@ -187,7 +187,7 @@ namespace thekogans {
 
         void TransactedFile::Block::Header::Read (
                 TransactedFile *file,
-                AddressType offset,
+                OffsetType offset,
                 bool header,
                 ui32 expectedMagic) {
             Range range (file, offset, SIZE);
@@ -212,7 +212,7 @@ namespace thekogans {
 
         void TransactedFile::Block::Header::Write (
                 TransactedFile *file,
-                AddressType offset,
+                OffsetType offset,
                 ui32 magic) const {
             Range range (file, offset, SIZE, false);
             range << magic << flags << size;
@@ -226,7 +226,7 @@ namespace thekogans {
 
         ui64 TransactedFile::Block::GetSize (
                 TransactedFile *file,
-                AddressType offset) {
+                OffsetType offset) {
             Block block (file, offset);
             block.Read ();
             return block.GetSize ();

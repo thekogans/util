@@ -66,7 +66,7 @@ struct _LIB_THEKOGANS_UTIL_DECL Object :
 
     static constexpr ui32 MAGIC = 0x4F424A21; // 'OBJ!'
 
-    static_assert (std::is_same_v<AddressType, ui64>);
+    static_assert (std::is_same_v<OffsetType, ui64>);
 
     struct Handle {
         static constexpr ui64 GENERATION_SHIFT = 32;
@@ -115,10 +115,14 @@ struct _LIB_THEKOGANS_UTIL_DECL Object :
         ui64 value{0};
 
         constexpr Address () noexcept = default;
-        constexpr explicit Address (AddressType offset_) noexcept :
+        constexpr explicit Address (OffsetType offset_) noexcept :
             value (offset_ & ~HANDLE_MASK) {}
         constexpr explicit Address (Handle handle_) noexcept :
             value (handle_.value | HANDLE_MASK) {}
+
+        constexpr std::size_t Size () const noexcept {
+            return SIZE;
+        }
 
         constexpr bool IsHandle () const noexcept {
             return (value & HANDLE_MASK) != 0;
@@ -191,7 +195,7 @@ protected:
     TransactedFile *file{nullptr};
     /// \brief
     /// Our address inside the \see{TransactedFile}.
-    AddressType offset{0};
+    OffsetType offset{0};
     Handle handle{0, 0};
     std::size_t size{0};
     bool destroyed{false};
@@ -213,7 +217,7 @@ public:
     template<typename T, typename... Args>
     static typename T::SharedPtr Create (
             TransactedFile *file,
-            AddressType offset,
+            OffsetType offset,
             Args&&... args) {
         THEKOGANS_UTIL_ASSERT (file != nullptr,
             "TransactedFile::Object::Create called with nullptr for TransactedFile.");
@@ -224,7 +228,7 @@ public:
 
     /// \brief
     /// Type deleter method.
-    using DeleterType = std::function<void (TransactedFile */*file*/, AddressType /*offset*/)>;
+    using DeleterType = std::function<void (TransactedFile */*file*/, OffsetType /*offset*/)>;
     /// \brief
     /// Maps type name to it's deleter method.
     using DeleterMapType = HashedStringMapType<DeleterType>;
@@ -236,10 +240,10 @@ public:
 
     static void DestroyObject (
         TransactedFile *file,
-        AddressType offset);
+        OffsetType offset);
     static void FreeObject (
         TransactedFile *file,
-        AddressType offset);
+        OffsetType offset);
 
 #if defined (THEKOGANS_UTIL_TYPE_Static)
     /// \brief
@@ -273,7 +277,7 @@ public:
     /// \brief
     /// Return the offset.
     /// \return offset.
-    inline AddressType GetOffset () const noexcept {
+    inline OffsetType GetOffset () const noexcept {
         return offset;
     }
     inline Handle GetHandle () const noexcept {
@@ -299,7 +303,7 @@ public:
 
     virtual void Init (
         TransactedFile *file_,
-        AddressType offset_);
+        OffsetType offset_);
 
     /// \brief
     /// If needed (re)allocate space using \see{TransactedFile::GetAllocator}.
@@ -329,7 +333,7 @@ public:
     }
     static void RecordReference (
         TransactedFile *file,
-        AddressType offset,
+        OffsetType offset,
         BlockMap &blockMap);
 
 protected:
@@ -348,7 +352,7 @@ protected:
 
     virtual void OnTransactedFileOffsetDestroyed (
             TransactedFile */*file*/,
-            AddressType offset_) noexcept override {
+            OffsetType offset_) noexcept override {
         if (offset == offset_) {
             SetDestroyed ();
         }
@@ -363,7 +367,7 @@ struct _LIB_THEKOGANS_UTIL_DECL ObjectRange : public BlockRange {
     /// \param[in] allocator \see{util::Allocator} in case \see{Range} needs to allocate.
     ObjectRange (
         TransactedFile *file,
-        AddressType offset,
+        OffsetType offset,
         bool nothrow = false,
         util::Allocator::SharedPtr allocator = DefaultAllocator::Instance ());
     /// \brief
@@ -374,7 +378,7 @@ struct _LIB_THEKOGANS_UTIL_DECL ObjectRange : public BlockRange {
     /// \param[in] allocator \see{util::Allocator} in case \see{Range} needs to allocate.
     ObjectRange (
         TransactedFile *file,
-        AddressType offset,
+        OffsetType offset,
         Object &object,
         util::Allocator::SharedPtr allocator = DefaultAllocator::Instance ());
 };

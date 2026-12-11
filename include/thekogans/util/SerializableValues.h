@@ -204,8 +204,8 @@ namespace thekogans {
 
         using StringArrayValue = ArrayValue<std::string>;
         using CloneableStringArrayValue = CloneableArrayValue<std::string>;
-        using AddressArrayValue = ArrayValue<TransactedFile::AddressType>;
-        using CloneableAddressArrayValue = CloneableArrayValue<TransactedFile::AddressType>;
+        using AddressArrayValue = ArrayValue<TransactedFile::Object::Address>;
+        using CloneableAddressArrayValue = CloneableArrayValue<TransactedFile::Object::Address>;
         using GUIDArrayValue = ArrayValue<GUID>;
         using CloneableGUIDArrayValue = CloneableArrayValue<GUID>;
 

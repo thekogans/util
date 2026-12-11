@@ -286,7 +286,7 @@ namespace thekogans {
                     SizeType size;
                     SizeType pageSize;
                     log >> count >> size >> pageSize;
-                    AddressType offset;
+                    OffsetType offset;
                     HostBuffer page (pageSize);
                     while (count-- != 0) {
                         log >> offset;

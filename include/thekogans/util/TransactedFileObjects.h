@@ -84,7 +84,7 @@ namespace thekogans {
         };
 
         using StringArrayObject = ArrayObject<std::string>;
-        using AddressArrayObject = ArrayObject<TransactedFile::AddressType>;
+        using AddressArrayObject = ArrayObject<TransactedFile::Object::Address>;
         using GUIDArrayObject = ArrayObject<GUID>;
 
     } // namespace util

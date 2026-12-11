@@ -75,8 +75,8 @@ namespace thekogans {
         public:
             Root (
                 std::string path_ = std::string (),
-                util::TransactedFile::AddressType pathBTreeOffset = 0,
-                util::TransactedFile::AddressType componentBTreeOffset = 0,
+                util::TransactedFile::OffsetType pathBTreeOffset = 0,
+                util::TransactedFile::OffsetType componentBTreeOffset = 0,
                 bool active_ = true) :
                 path (path_),
                 pathBTree (
@@ -107,8 +107,8 @@ namespace thekogans {
             inline std::size_t Size () const {
                 return
                     util::Serializer::Size (path) +
-                    util::TransactedFile::AddressTypeSize +
-                    util::TransactedFile::AddressTypeSize +
+                    util::TransactedFile::OffsetTypeSize +
+                    util::TransactedFile::OffsetTypeSize +
                     util::Serializer::Size (active);
             }
 

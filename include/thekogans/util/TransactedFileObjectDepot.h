@@ -29,7 +29,7 @@ private:
         ui32 maxSlotsPerSlab{DEFAULT_MAX_SLOTS_PER_SLAB};
         ui32 slotCount{1};
         ui32 freeHead{0};
-        std::vector<TransactedFile::AddressType> slabs;
+        std::vector<OffsetType> slabs;
 
         Header (
             ui32 maxSlabs_ = DEFAULT_MAX_SLABS,
@@ -40,12 +40,12 @@ private:
 
         inline std::size_t Size (Serializer & /*serializer*/) noexcept {
             return
-                UI32_SIZE +                                 // magic
-                UI32_SIZE +                                 // maxSlabs
-                UI32_SIZE +                                 // maxSlotsPerSlab
-                UI32_SIZE +                                 // slotCount
-                UI32_SIZE +                                 // freeHead
-                TransactedFile::AddressTypeSize * maxSlabs; // slabs
+                UI32_SIZE +                // magic
+                UI32_SIZE +                // maxSlabs
+                UI32_SIZE +                // maxSlotsPerSlab
+                UI32_SIZE +                // slotCount
+                UI32_SIZE +                // freeHead
+                OffsetTypeSize * maxSlabs; // slabs
         }
     } header;
 
@@ -53,9 +53,9 @@ private:
     friend Serializer &operator << (Serializer &serializer, const Header &header);
 
     struct alignas(64) Slot {
-        Object::Handle handle{0, 0};               // Immutable once initialized
+        Object::Handle handle{0, 0};            // Immutable once initialized
         ui32 references{0};
-        TransactedFile::AddressType offset{0};
+        OffsetType offset{0};
         std::atomic<ui32> freeNext{0};          // Treiber freelist link
         std::atomic<bool> dirty{false};         // Dirty-list claim gate
         Slot *dirtyNext{nullptr};               // Intrusive dirty-list link
@@ -106,7 +106,6 @@ public:
 
     Object::Handle AddObject (Object::SharedPtr object);
     Object::SharedPtr GetObject (Object::Handle handle);
-    ui32 GetObjectReferences (Object::Handle handle);
     void AddObjectReference (Object::Handle handle);
     void ReleaseObjectReference (Object::Handle handle);
 
@@ -118,7 +117,7 @@ public:
     // TransactedFile::Object
     static void FreeObject (
         TransactedFile *file,
-        TransactedFile::AddressType offset);
+        OffsetType offset);
     virtual void SetDirty () override;
     virtual void GetBlockMap (
         BlockMap &allocatedBlockMap,
@@ -126,5 +125,5 @@ public:
 
     // Subscriber<TransactedFile::ObjectEvents>
     virtual void OnTransactedFileObjectAllocBlock (
-        TransactedFile::Object::SharedPtr object) noexcept override;
+        Object::SharedPtr object) noexcept override;
 };

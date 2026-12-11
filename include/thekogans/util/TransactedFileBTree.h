@@ -259,7 +259,7 @@ namespace thekogans {
                 ui32 entriesPerNode;
                 /// \brief
                 /// Root node offset.
-                TransactedFile::AddressType rootOffset;
+                TransactedFile::OffsetType rootOffset;
 
                 /// \brief
                 /// ctor.
@@ -319,7 +319,7 @@ namespace thekogans {
                 ui32 count{0};
                 /// \brief
                 /// Left most child node block offset.
-                TransactedFile::AddressType leftOffset{0};
+                TransactedFile::OffsetType leftOffset{0};
                 /// \brief
                 /// Left most child node.
                 Node *left{nullptr};
@@ -333,13 +333,13 @@ namespace thekogans {
                     Key *key{nullptr};
                     /// \brief
                     /// Value block offset.
-                    TransactedFile::AddressType valueOffset{0};
+                    TransactedFile::OffsetType valueOffset{0};
                     /// \brief
                     /// \see{Serializable} encapsulating the value.
                     Serializable *value{nullptr};
                     /// \brief
                     /// Right child node block offset.
-                    TransactedFile::AddressType rightOffset{0};
+                    TransactedFile::OffsetType rightOffset{0};
                     /// \brief
                     /// Right child node.
                     Node *right{nullptr};
@@ -384,7 +384,7 @@ namespace thekogans {
                 static Node *Alloc (
                     TransactedFileBTree *btree,
                     TransactedFile *file,
-                    TransactedFile::AddressType offset);
+                    TransactedFile::OffsetType offset);
 
                 /// \brief
                 /// Return key at entry index.
@@ -518,7 +518,7 @@ namespace thekogans {
                     Node *right);
                 void SetLeft (
                     Node *child,
-                    TransactedFile::AddressType offset);
+                    TransactedFile::OffsetType offset);
                 void SetEntry (
                     ui32 index,
                     const Entry &entry);
@@ -593,7 +593,7 @@ namespace thekogans {
                 /// \param[in] offset Node offset.
                 static void FreeObject (
                     TransactedFile *file,
-                    TransactedFile::AddressType offset);
+                    TransactedFile::OffsetType offset);
 
                 virtual void SetDirty () override;
                 virtual void GetBlockMap (
@@ -804,14 +804,14 @@ namespace thekogans {
             /// \param[in] offset Btree offset.
             static void FreeObject (
                 TransactedFile *file,
-                TransactedFile::AddressType offset);
+                TransactedFile::OffsetType offset);
 
             virtual bool IsDirty () override {
                 return GetOffset () == 0 || root == nullptr || header.rootOffset != root->GetOffset ();
             }
             virtual void Init (
                 TransactedFile *file,
-                TransactedFile::AddressType offset) override;
+                TransactedFile::OffsetType offset) override;
 
             virtual void AllocBlock () override {
                 if (IsDirty ()) {

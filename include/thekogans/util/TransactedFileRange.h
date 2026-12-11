@@ -71,7 +71,7 @@ protected:
     TransactedFile *file;
     /// \brief
     /// Begining of range.
-    AddressType offset;
+    OffsetType offset;
     /// \brief
     /// Length of range.
     std::size_t length;
@@ -107,7 +107,7 @@ public:
     /// \param[in] allocator_ \see{util::Allocator} if we need to allocate.
     Range (
         TransactedFile *file_,
-        AddressType offset_,
+        OffsetType offset_,
         std::size_t length_,
         bool reading_ = true,
         util::Allocator::SharedPtr allocator_ = DefaultAllocator::Instance ());
@@ -118,7 +118,7 @@ public:
     inline TransactedFile *GetFile () const {
         return file;
     }
-    inline AddressType GetOffset () const {
+    inline OffsetType GetOffset () const {
         return offset;
     }
     /// \brief
@@ -194,7 +194,7 @@ struct _LIB_THEKOGANS_UTIL_DECL SafeRange : public Range {
     /// \param[in] allocator \see{util::Allocator} if we need to allocate.
     SafeRange (
         TransactedFile *file,
-        AddressType offset,
+        OffsetType offset,
         std::size_t length,
         bool reading = true,
         util::Allocator::SharedPtr allocator = DefaultAllocator::Instance ()) :
@@ -239,7 +239,7 @@ private:
     /// \return Clamped length.
     inline static std::size_t ClampLength (
             TransactedFile *file,
-            AddressType offset,
+            OffsetType offset,
             std::size_t length) {
         SizeType size = file->GetSizeEx ();
         return size > offset ? MIN (length, size - offset) : 0;

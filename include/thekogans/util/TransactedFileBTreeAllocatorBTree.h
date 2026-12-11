@@ -58,13 +58,13 @@ namespace thekogans {
                 TransactedFile::SizeType size{0};
                 /// \brief
                 /// Block offset.
-                TransactedFile::AddressType offset{0};
+                TransactedFile::OffsetType offset{0};
 
                 /// \brief
                 /// Key size on disk.
                 static constexpr std::size_t SIZE =
                     TransactedFile::SizeTypeSize +
-                    TransactedFile::AddressTypeSize;
+                    TransactedFile::OffsetTypeSize;
             };
 
             // NOTE: The following constants are meant to be tuned during
@@ -90,8 +90,8 @@ namespace thekogans {
                 ui32 nodesPerPage{DEFAULT_NODES_PER_PAGE};
                 /// \brief
                 /// Root node offset.
-                TransactedFile::AddressType rootOffset{0};
-                TransactedFile::AddressType freeNodeOffset{0};
+                TransactedFile::OffsetType rootOffset{0};
+                TransactedFile::OffsetType freeNodeOffset{0};
 
                 /// \brief
                 /// Size of header on disk.
@@ -99,8 +99,8 @@ namespace thekogans {
                     UI32_SIZE +     // magic
                     UI32_SIZE +     // entriesPerNode
                     UI32_SIZE +     // nodesPerPage
-                    TransactedFile::AddressTypeSize +  // rootOffset
-                    TransactedFile::AddressTypeSize;   // freeNodeOffset
+                    TransactedFile::OffsetTypeSize +  // rootOffset
+                    TransactedFile::OffsetTypeSize;   // freeNodeOffset
             } header;
             std::size_t nodeBlockSize;
             /// \brief
@@ -123,7 +123,7 @@ namespace thekogans {
                 ui32 count{0};
                 /// \brief
                 /// Left most child node offset.
-                TransactedFile::AddressType leftOffset{0};
+                TransactedFile::OffsetType leftOffset{0};
                 /// \brief
                 /// Left most child node.
                 Node *left{nullptr};
@@ -137,7 +137,7 @@ namespace thekogans {
                     Key key{0, 0};
                     /// \brief
                     /// Right child node offset.
-                    TransactedFile::AddressType rightOffset{0};
+                    TransactedFile::OffsetType rightOffset{0};
                     /// \brief
                     /// Right child node.
                     Node *right{nullptr};
@@ -168,7 +168,7 @@ namespace thekogans {
                 static Node *Alloc (
                     TransactedFileBTreeAllocatorBTree *btree,
                     TransactedFile *file,
-                    TransactedFile::AddressType offset);
+                    TransactedFile::OffsetType offset);
 
                 /// \brief
                 /// Return the child at the given index.
@@ -297,10 +297,10 @@ namespace thekogans {
                 /// \brief
                 static void FreeObject (
                     TransactedFile *file,
-                    TransactedFile::AddressType offset);
+                    TransactedFile::OffsetType offset);
                 static void FreeNode (
                     TransactedFile *file,
-                    TransactedFile::AddressType offset);
+                    TransactedFile::OffsetType offset);
 
                 virtual void AllocBlock () override;
 
@@ -433,14 +433,14 @@ namespace thekogans {
             /// Also free the \see{Node} hierarchy @root.
             static void FreeObject (
                 TransactedFile *file,
-                TransactedFile::AddressType offset);
+                TransactedFile::OffsetType offset);
 
             virtual bool IsDirty () override {
                 return GetOffset () == 0 || root == nullptr || header.rootOffset != root->GetOffset ();
             }
             virtual void Init (
                 TransactedFile *file,
-                TransactedFile::AddressType offset) override;
+                TransactedFile::OffsetType offset) override;
 
             virtual void AllocBlock () override {
                 if (IsDirty ()) {

@@ -65,7 +65,7 @@ protected:
     TransactedFile *file;
     /// \brief
     /// Block offset.
-    AddressType offset;
+    OffsetType offset;
     /// \struct TransactedFileAllocator::Block::Header TransactedFileAllocator.h
     /// thekogans/util/TransactedFileAllocator.h
     ///
@@ -136,7 +136,7 @@ protected:
         /// flase == we're parsing the footer.
         void Read (
             TransactedFile *file,
-            AddressType offset,
+            OffsetType offset,
             bool header,
             ui32 expectedMagic = MAGIC32);
         /// \brief
@@ -145,7 +145,7 @@ protected:
         /// \param[in] offset Offset where the header begins.
         void Write (
             TransactedFile *file,
-            AddressType offset,
+            OffsetType offset,
             ui32 magic = MAGIC32) const;
     } header;
 
@@ -162,7 +162,7 @@ public:
         static constexpr THEKOGANS_UTIL_ERROR_CODE HEADER_FOOTER_MISMATCH = 3;
 
     private:
-        AddressType offset;
+        OffsetType offset;
         ui32 magic;
         Header header;
         Header footer;
@@ -171,7 +171,7 @@ public:
         Exception (
             THEKOGANS_UTIL_ERROR_CODE errorCode,
             const char *message,
-            AddressType offset_,
+            OffsetType offset_,
             ui32 magic_) :
             util::Exception (errorCode, message),
             offset (offset_),
@@ -179,7 +179,7 @@ public:
         Exception (
             THEKOGANS_UTIL_ERROR_CODE errorCode,
             const char *message,
-            AddressType offset_,
+            OffsetType offset_,
             const Header &header_,
             const Header &footer_) :
             util::Exception (errorCode, message),
@@ -188,7 +188,7 @@ public:
             header (header_),
             footer (footer_) {}
 
-        inline AddressType GetOffset () const noexcept {
+        inline OffsetType GetOffset () const noexcept {
             return offset;
         }
         inline ui32 GetMagic () const noexcept {
@@ -219,7 +219,7 @@ public:
     /// Block size on disk.
     static constexpr std::size_t SIZE = HEADER_SIZE + HEADER_SIZE;
 
-    static constexpr AddressType BLOCK_0_OFFSET = HEADER_SIZE;
+    static constexpr OffsetType BLOCK_0_OFFSET = HEADER_SIZE;
 
     /// \brief
     /// ctor.
@@ -229,7 +229,7 @@ public:
     /// \param[in] size Block size (not including the size of the Block itself).
     Block (
         TransactedFile *file_,
-        AddressType offset_ = 0,
+        OffsetType offset_ = 0,
         Flags32 flags = 0,
         SizeType size = 0) :
         file (file_),
@@ -247,18 +247,18 @@ public:
     /// \return Block size.
     static ui64 GetSize (
         TransactedFile *file,
-        AddressType offset);
+        OffsetType offset);
 
     /// \brief
     /// Return the block offset.
     /// \return Block offset.
-    inline AddressType GetOffset () const {
+    inline OffsetType GetOffset () const {
         return offset;
     }
     /// \brief
     /// Set block offset.
     /// \param[in] offset_ New block offset.
-    inline void SetOffset (AddressType offset_) {
+    inline void SetOffset (OffsetType offset_) {
         offset = offset_;
     }
 
@@ -379,7 +379,7 @@ struct _LIB_THEKOGANS_UTIL_DECL BlockRange : public Range {
     /// \param[in] allocator \see{util::Allocator} if we need to allocate.
     BlockRange (
         TransactedFile *file,
-        TransactedFile::AddressType offset,
+        TransactedFile::OffsetType offset,
         bool reading = true,
         util::Allocator::SharedPtr allocator = DefaultAllocator::Instance ()) :
         Range (file, offset, Block::GetSize (file, offset), reading, allocator) {}
@@ -401,7 +401,7 @@ struct _LIB_THEKOGANS_UTIL_DECL SafeBlockRange : public SafeRange {
     /// \param[in] allocator \see{util::Allocator} if we need to allocate.
     SafeBlockRange (
         TransactedFile *file,
-        TransactedFile::AddressType offset,
+        TransactedFile::OffsetType offset,
         bool reading = true,
         util::Allocator::SharedPtr allocator = DefaultAllocator::Instance ()) :
         SafeRange (file, offset, Block::GetSize (file, offset), reading, allocator) {}

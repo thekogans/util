@@ -26,7 +26,7 @@ struct _LIB_THEKOGANS_UTIL_DECL Header :
     /// Declare \see{RefCounted} pointers.
     THEKOGANS_UTIL_DECLARE_TRANSACTED_FILE_OBJECT (Header)
 
-    static constexpr AddressType BLOCK_OFFSET = Block::BLOCK_0_OFFSET;
+    static constexpr OffsetType BLOCK_OFFSET = Block::BLOCK_0_OFFSET;
 
     /// \brief
     /// If set, zero out freed blocks.
@@ -40,12 +40,12 @@ private:
     /// \brief
     /// Heap flags.
     Flags32 flags{0};
-    AddressType dictionaryOffset{0};
-    AddressType allocatorOffset{0};
+    OffsetType dictionaryOffset{0};
+    OffsetType allocatorOffset{0};
     /// \brief
     /// Contains the offset of the \see{Registry}.
-    AddressType registryOffset{0};
-    AddressType objectDepotOffset{0};
+    OffsetType registryOffset{0};
+    OffsetType objectDepotOffset{0};
     SpinLock spinLock;
 
 public:
@@ -58,10 +58,10 @@ public:
         UI8_SIZE +        // bitsPerPage
         UI8_SIZE +        // bitsPerAddress
         UI32_SIZE +       // flags
-        AddressTypeSize + // dictionaryOffset
-        AddressTypeSize + // allocatorOffset
-        AddressTypeSize + // regisryOffset
-        AddressTypeSize;  // objectDepotOffset
+        OffsetTypeSize + // dictionaryOffset
+        OffsetTypeSize + // allocatorOffset
+        OffsetTypeSize + // regisryOffset
+        OffsetTypeSize;  // objectDepotOffset
 
     Header (
         std::size_t bitsPerSegment_ = 0,
@@ -100,7 +100,7 @@ public:
 
     virtual void Init (
         TransactedFile *file,
-        TransactedFile::AddressType offset) noexcept override;
+        TransactedFile::OffsetType offset) noexcept override;
 
     virtual void GetBlockMap (
         BlockMap &allocatedBlockMap,

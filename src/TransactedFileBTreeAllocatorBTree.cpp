@@ -152,9 +152,9 @@ namespace thekogans {
 
         std::size_t TransactedFileBTreeAllocatorBTree::Node::BlockSize (std::size_t entriesPerNode) {
                                // key         rightOffset
-            constexpr std::size_t ENTRY_SIZE = Key::SIZE + TransactedFile::AddressTypeSize;
+            constexpr std::size_t ENTRY_SIZE = Key::SIZE + TransactedFile::OffsetTypeSize;
                 // magic       count       leftOffset                        entries
-            return UI32_SIZE + UI32_SIZE + TransactedFile::AddressTypeSize + entriesPerNode * ENTRY_SIZE;
+            return UI32_SIZE + UI32_SIZE + TransactedFile::OffsetTypeSize + entriesPerNode * ENTRY_SIZE;
         }
 
         std::size_t TransactedFileBTreeAllocatorBTree::Node::Size (std::size_t entriesPerNode) {
@@ -164,7 +164,7 @@ namespace thekogans {
         TransactedFileBTreeAllocatorBTree::Node *TransactedFileBTreeAllocatorBTree::Node::Alloc (
                 TransactedFileBTreeAllocatorBTree *btree,
                 TransactedFile *file,
-                TransactedFile::AddressType offset) {
+                TransactedFile::OffsetType offset) {
             Node *node = new (btree->nodeAllocator->Alloc ()) Node (btree);
             node->AddRef ();
             node->Init (file, offset);
@@ -446,7 +446,7 @@ namespace thekogans {
 
         void TransactedFileBTreeAllocatorBTree::Node::FreeObject (
                 TransactedFile *file,
-                TransactedFile::AddressType offset) {
+                TransactedFile::OffsetType offset) {
             if (THEKOGANS_UTIL_LIKELY (file != nullptr && offset != 0)) {
                 if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
                     THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
@@ -462,7 +462,7 @@ namespace thekogans {
                         ui32 count;
                         range >> count;
                         if (THEKOGANS_UTIL_LIKELY (count > 0)) {
-                            TransactedFile::AddressType leftOffset;
+                            TransactedFile::OffsetType leftOffset;
                             range >> leftOffset;
                             Node::FreeObject (file, leftOffset);
                             for (ui32 i = 0; i < count; ++i) {
@@ -484,7 +484,7 @@ namespace thekogans {
 
         void TransactedFileBTreeAllocatorBTree::Node::FreeNode (
                 TransactedFile *file,
-                TransactedFile::AddressType offset) {
+                TransactedFile::OffsetType offset) {
             if (THEKOGANS_UTIL_LIKELY (file != nullptr && offset != 0)) {
                 if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
                     THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
@@ -665,7 +665,7 @@ namespace thekogans {
 
         void TransactedFileBTreeAllocatorBTree::FreeObject (
                 TransactedFile *file,
-                TransactedFile::AddressType offset) {
+                TransactedFile::OffsetType offset) {
             if (file != nullptr && offset != 0) {
                 TransactedFile::ObjectRange range (file, offset);
                 if (THEKOGANS_UTIL_LIKELY (range.context.WeakCompare ({TYPE, VERSION}))) {
@@ -688,7 +688,7 @@ namespace thekogans {
 
         void TransactedFileBTreeAllocatorBTree::Init (
                 TransactedFile *file,
-                TransactedFile::AddressType offset) {
+                TransactedFile::OffsetType offset) {
             Object::Init (file, offset);
             if (offset == 0) {
                 {

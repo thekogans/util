@@ -50,7 +50,7 @@ namespace thekogans {
 
         void TransactedFile::Object::DestroyObject (
                 TransactedFile *file,
-                AddressType offset) {
+                OffsetType offset) {
             if (THEKOGANS_UTIL_LIKELY (file != nullptr && offset != 0)) {
                 if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
                     THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
@@ -72,7 +72,7 @@ namespace thekogans {
 
         void TransactedFile::Object::FreeObject (
                 TransactedFile *file,
-                AddressType offset) {
+                OffsetType offset) {
             if (THEKOGANS_UTIL_LIKELY (file != nullptr && offset != 0)) {
                 if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
                     THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
@@ -124,7 +124,7 @@ namespace thekogans {
 
         void TransactedFile::Object::Init (
                 TransactedFile *file_,
-                AddressType offset_) {
+                OffsetType offset_) {
             THEKOGANS_UTIL_ASSERT (!IsDestroyed (),
                 "Calling TransactedFile::Object::Init on a destroyed object.");
             THEKOGANS_UTIL_ASSERT (file == nullptr,
@@ -161,7 +161,7 @@ namespace thekogans {
                             (currentBlockSize - objectSize) >= TransactedFile::MIN_BLOCK_SIZE);
                 }
                 if (needsRealloc) {
-                    AddressType newOffset = file->GetAllocator ()->Realloc (offset, objectSize, false);
+                    OffsetType newOffset = file->GetAllocator ()->Realloc (offset, objectSize, false);
                     if (offset != newOffset) {
                         if (offset != 0) {
                             Producer<ObjectEvents>::Produce (
@@ -238,7 +238,7 @@ namespace thekogans {
 
         void TransactedFile::Object::RecordReference (
                 TransactedFile *file,
-                AddressType offset,
+                OffsetType offset,
                 BlockMap &blockMap) {
             if (THEKOGANS_UTIL_LIKELY (file != nullptr && offset != 0)) {
                 // Go straight to the source.
@@ -298,7 +298,7 @@ namespace thekogans {
 
         TransactedFile::ObjectRange::ObjectRange (
                 TransactedFile *file,
-                TransactedFile::AddressType offset,
+                TransactedFile::OffsetType offset,
                 bool nothrow,
                 util::Allocator::SharedPtr allocator) :
                 BlockRange (file, offset, true, allocator) {
@@ -347,7 +347,7 @@ namespace thekogans {
 
         TransactedFile::ObjectRange::ObjectRange (
                 TransactedFile *file,
-                TransactedFile::AddressType offset,
+                TransactedFile::OffsetType offset,
                 Object &object,
                 util::Allocator::SharedPtr allocator) :
                 BlockRange (file, offset, false, allocator) {

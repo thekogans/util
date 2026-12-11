@@ -162,11 +162,11 @@ namespace thekogans {
                 }
                 if (next.IsFree ()) {
                     if (file->IsSecure ()) {
-                        TransactedFile::AddressType nextOffset = next.GetOffset ();
+                        TransactedFile::OffsetType nextOffset = next.GetOffset ();
                         TransactedFile::SizeType nextSize = next.GetSize ();
                         if (next.IsAllocatorBlock ()) {
-                            nextOffset += TransactedFile::AddressTypeSize;
-                            nextSize -= TransactedFile::AddressTypeSize;
+                            nextOffset += TransactedFile::OffsetTypeSize;
+                            nextSize -= TransactedFile::OffsetTypeSize;
                         }
                         Range range (file, nextOffset, nextSize);
                         // Garbage in the payload of a secure heap.
@@ -201,7 +201,7 @@ namespace thekogans {
             }
             // 2. Verify every physical free block exists in btreeFreeList with exact {size, offset}.
             for (const Block &freeBlock : freeBlockList) {
-                std::pair<AddressType, SizeType> expected{freeBlock.GetOffset (), freeBlock.GetSize ()};
+                std::pair<OffsetType, SizeType> expected{freeBlock.GetOffset (), freeBlock.GetSize ()};
                 if (!std::binary_search (allocatorFreeList.begin (), allocatorFreeList.end (), expected)) {
                     if (!callback (freeBlock, {}, ERROR_BLOCK_MISSING_FROM_FREE_LIST)) {
                         return;

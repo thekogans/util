@@ -313,7 +313,7 @@ namespace thekogans {
         TransactedFileBTree::Node *TransactedFileBTree::Node::Alloc (
                 TransactedFileBTree *btree,
                 TransactedFile *file,
-                TransactedFile::AddressType offset) {
+                TransactedFile::OffsetType offset) {
             Node *node = new (btree->nodeAllocator->Alloc ()) Node (btree);
             node->AddRef ();
             node->Init (file, offset);
@@ -739,7 +739,7 @@ namespace thekogans {
 
         void TransactedFileBTree::Node::SetLeft (
                 Node *child,
-                TransactedFile::AddressType offset) {
+                TransactedFile::OffsetType offset) {
             if (left != nullptr) {
                 left->Producer<TransactedFile::ObjectEvents>::Unsubscribe (*this);
             }
@@ -835,14 +835,14 @@ namespace thekogans {
             std::size_t size = UI32_SIZE + UI32_SIZE;
             if (THEKOGANS_UTIL_LIKELY (count > 0)) {
                      // flags       leftOffset
-                size += UI32_SIZE + TransactedFile::AddressTypeSize;
+                size += UI32_SIZE + TransactedFile::OffsetTypeSize;
                 for (ui32 i = 0; i < count; ++i) {
                     if (btree->header.IsValueIsObject ()) {
                              // valueOffset
-                        size += TransactedFile::AddressTypeSize;
+                        size += TransactedFile::OffsetTypeSize;
                     }
                          // rightOffset
-                    size += TransactedFile::AddressTypeSize;
+                    size += TransactedFile::OffsetTypeSize;
                 }
                 {
                     Serializer::ContextGuard guard (serializer, btree->header.keyContext, btree->keyFactory);
@@ -945,7 +945,7 @@ namespace thekogans {
 
         void TransactedFileBTree::Node::FreeObject (
                 TransactedFile *file,
-                TransactedFile::AddressType offset) {
+                TransactedFile::OffsetType offset) {
             if (THEKOGANS_UTIL_LIKELY (file != nullptr && offset != 0)) {
                 TransactedFile::ObjectRange range (file, offset);
                 if (THEKOGANS_UTIL_LIKELY (range.context.WeakCompare ({TYPE, VERSION}))) {
@@ -956,16 +956,16 @@ namespace thekogans {
                         range >> count;
                         if (THEKOGANS_UTIL_LIKELY (count > 0)) {
                             Flags32 flags;
-                            TransactedFile::AddressType leftOffset;
+                            TransactedFile::OffsetType leftOffset;
                             range >> flags >> leftOffset;
                             Node::FreeObject (file, leftOffset);
                             for (ui32 i = 0; i < count; ++i) {
                                 if (flags.Test (TransactedFileBTree::Header::FLAGS_VALUE_IS_OBJECT)) {
-                                    TransactedFile::AddressType valueOffset;
+                                    TransactedFile::OffsetType valueOffset;
                                     range >> valueOffset;
                                     DestroyObject (file, valueOffset);
                                 }
-                                TransactedFile::AddressType rightOffset;
+                                TransactedFile::OffsetType rightOffset;
                                 range >> rightOffset;
                                 Node::FreeObject (file, rightOffset);
                             }
@@ -1079,7 +1079,7 @@ namespace thekogans {
                         header.valueContext.NeedType () || value->IsKindOf (header.valueContext.type)))) {
                 RWLockGuard guard (rwLock, false);
                 key = key->Clone ();
-                TransactedFile::AddressType valueOffset = 0;
+                TransactedFile::OffsetType valueOffset = 0;
                 if (!header.IsValueIsObject ()) {
                     Cloneable::SharedPtr clonable = value;
                     if (clonable != nullptr) {
@@ -1352,7 +1352,7 @@ namespace thekogans {
 
         void TransactedFileBTree::FreeObject (
                 TransactedFile *file,
-                TransactedFile::AddressType offset) {
+                TransactedFile::OffsetType offset) {
             if (THEKOGANS_UTIL_LIKELY (file != nullptr && offset != 0)) {
                 TransactedFile::ObjectRange range (file, offset);
                 if (range.context.WeakCompare ({TYPE, VERSION})) {
@@ -1375,7 +1375,7 @@ namespace thekogans {
 
         void TransactedFileBTree::Init (
                 TransactedFile *file,
-                TransactedFile::AddressType offset) {
+                TransactedFile::OffsetType offset) {
             Object::Init (file, offset);
             if (offset == 0) {
                 nodeAllocator.Reset (
