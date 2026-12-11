@@ -62,7 +62,8 @@ namespace thekogans {
                         secure,
                         new util::TransactedFileTypeDictionary,
                         new util::TransactedFileBTreeAllocator (allocatorEntriesPerNode),
-                        new util::TransactedFileBTreeRegistry (registryValueIsObject, registryEntriesPerNode));
+                        new util::TransactedFileBTreeRegistry (registryValueIsObject, registryEntriesPerNode),
+                        new util::TransactedFile::ObjectDepot);
                 }
             }
 

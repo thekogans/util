@@ -169,7 +169,7 @@ namespace thekogans {
                                     // pattern component because FindFirst above just
                                     // found it. Otherwise we need to make sure components
                                     // come in order.
-                                    !ordered ? std::next (patternBegin) : patternBegin,
+                                    patternBegin,
                                     patternEnd,
                                     ignoreCase,
                                     ordered) &&

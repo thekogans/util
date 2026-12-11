@@ -50,7 +50,7 @@ namespace thekogans {
         /// (as long as it derives from \see{TransactedFileBTree::Key} and implements the interface).
         /// And value can be any \see{Serializable} derived type.
         struct _LIB_THEKOGANS_UTIL_DECL TransactedFileBTree :
-                public virtual TransactedFile::Object,
+                public TransactedFile::Object,
                 public Subscriber<TransactedFile::ObjectEvents>,
                 public Producer<TransactedFileTransactionEvents> {
             /// \brief

@@ -53,7 +53,7 @@ private:
     friend Serializer &operator << (Serializer &serializer, const Header &header);
 
     struct alignas(64) Slot {
-        Object::Handle handle{0};               // Immutable once initialized
+        Object::Handle handle{0, 0};               // Immutable once initialized
         ui32 references{0};
         TransactedFile::AddressType offset{0};
         std::atomic<ui32> freeNext{0};          // Treiber freelist link
@@ -94,11 +94,18 @@ private:
 public:
     ObjectDepot (
         ui32 maxSlabs = DEFAULT_MAX_SLABS,
-        ui32 maxSlotsPerSlab = DEFAULT_MAX_SLOTS_PER_SLAB);
-    ~ObjectDepot ();
+        ui32 maxSlotsPerSlab = DEFAULT_MAX_SLOTS_PER_SLAB) :
+        header (Align (maxSlabs), Align (maxSlotsPerSlab)),
+        maxSlots (header.maxSlabs * header.maxSlotsPerSlab),
+        slabShift (countr_zero (header.maxSlotsPerSlab)),
+        slabMask ((1u << slabShift) - 1),
+        slabs (AllocSlabs ()) {}
+    ~ObjectDepot () {
+        FreeSlabs ();
+    }
 
-    void AddObject (TransactedFile::Object::SharedPtr object);
-    TransactedFile::Object::SharedPtr GetObject (Object::Handle handle);
+    Object::Handle AddObject (Object::SharedPtr object);
+    Object::SharedPtr GetObject (Object::Handle handle);
     ui32 GetObjectReferences (Object::Handle handle);
     void AddObjectReference (Object::Handle handle);
     void ReleaseObjectReference (Object::Handle handle);

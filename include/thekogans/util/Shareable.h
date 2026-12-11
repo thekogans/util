@@ -43,12 +43,18 @@ namespace thekogans {
                         ((static_cast<ui64> (generation) & GENERATION_MASK) << GENERATION_SHIFT) |
                         (static_cast<ui64> (index) & INDEX_MASK)) {}
 
+                static constexpr std::size_t SIZE = UI64_SIZE;
+
+                constexpr ui64 GetOffset () const noexcept {
+                    return !IsHandle () ? value : 0;
+                }
+
                 constexpr ui32 GetIndex () const noexcept {
                     return static_cast<ui32> (IsHandle () ? value & INDEX_MASK : 0);
                 }
 
                 constexpr ui32 GetGeneration () const noexcept {
-                    return static_cast<ui32> (IsHandle () ? (value >> GENERATION_SHIFT) & GENERATION_MASK : 0);
+                    return static_cast<ui32> (IsHandle () ? ((value >> GENERATION_SHIFT) & GENERATION_MASK) : 0);
                 }
 
                 constexpr bool IsHandle () const noexcept {
@@ -69,6 +75,9 @@ namespace thekogans {
             } handle;
             SpinLock spinLock;
 
+            inline Handle GetHandle () const {
+                return handle;
+            }
             virtual void AddReference () const = 0;
             virtual void ReleaseReference () const = 0;
         };

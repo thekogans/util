@@ -66,12 +66,94 @@ struct _LIB_THEKOGANS_UTIL_DECL Object :
 
     static constexpr ui32 MAGIC = 0x4F424A21; // 'OBJ!'
 
-    struct alignas(8) Handle {
-        ui32 index{0};
-        ui32 generation{0};
+    static_assert (std::is_same_v<AddressType, ui64>);
+
+    struct Handle {
+        static constexpr ui64 GENERATION_SHIFT = 32;
+        static constexpr ui64 GENERATION_MASK = THEKOGANS_UTIL_UI64_LITERAL (0x7FFFFFFF);
+        static constexpr ui64 INDEX_MASK = THEKOGANS_UTIL_UI64_LITERAL (0xFFFFFFFF);
+        static constexpr std::size_t SIZE = UI64_SIZE;
+
+        ui64 value{0};
+
+        constexpr Handle () noexcept = default;
+        constexpr explicit Handle (ui64 value_) noexcept :
+            value (value_) {}
+        constexpr Handle (ui32 index, ui32 generation) noexcept :
+            value (((static_cast<ui64> (generation) & GENERATION_MASK) << GENERATION_SHIFT) |
+                (static_cast<ui64> (index) & INDEX_MASK)) {}
+
+        constexpr ui32 GetIndex () const noexcept {
+            return static_cast<ui32> (value & INDEX_MASK);
+        }
+
+        constexpr ui32 GetGeneration () const noexcept {
+            return static_cast<ui32> ((value >> GENERATION_SHIFT) & GENERATION_MASK);
+        }
+        inline void IncGeneration () noexcept {
+            value += THEKOGANS_UTIL_UI64_LITERAL (1) << GENERATION_SHIFT;
+        }
+
+        constexpr explicit operator bool () const noexcept {
+            return GetIndex () != 0;
+        }
+
+        constexpr bool operator == (const Handle &other) const noexcept {
+            return value == other.value;
+        }
+
+        constexpr bool operator != (const Handle &other) const noexcept {
+            return value != other.value;
+        }
     };
-    static_assert (sizeof (Handle) == UI32_SIZE + UI32_SIZE);
     static_assert (std::atomic<Handle>::is_always_lock_free);
+
+    struct Address {
+        static constexpr ui64 HANDLE_MASK = THEKOGANS_UTIL_UI64_LITERAL (1) << 63;
+        static constexpr std::size_t SIZE = Handle::SIZE;
+
+        ui64 value{0};
+
+        constexpr Address () noexcept = default;
+        constexpr explicit Address (AddressType offset_) noexcept :
+            value (offset_ & ~HANDLE_MASK) {}
+        constexpr explicit Address (Handle handle_) noexcept :
+            value (handle_.value | HANDLE_MASK) {}
+
+        constexpr bool IsHandle () const noexcept {
+            return (value & HANDLE_MASK) != 0;
+        }
+
+        constexpr ui64 GetOffset () const noexcept {
+            return !IsHandle () ? value : 0;
+        }
+
+        constexpr Handle GetHandle () const noexcept {
+            return IsHandle () ? Handle (value & ~HANDLE_MASK) : Handle{};
+        }
+
+        constexpr ui32 GetIndex () const noexcept {
+            return IsHandle () ? GetHandle ().GetIndex () : 0;
+        }
+
+        constexpr ui32 GetGeneration () const noexcept {
+            return IsHandle () ? GetHandle ().GetGeneration () : 0;
+        }
+
+        constexpr explicit operator bool () const noexcept {
+            return IsHandle () ? static_cast<bool> (GetHandle ()) : (value != 0);
+        }
+
+        constexpr bool operator == (const Address &other) const noexcept {
+            return value == other.value;
+        }
+
+        constexpr bool operator != (const Address &other) const noexcept {
+            return value != other.value;
+        }
+    };
+    static_assert (sizeof (Address) == Address::SIZE);
+    static_assert (std::atomic<Address>::is_always_lock_free);
 
 protected:
     /// \brief
@@ -81,7 +163,7 @@ protected:
     /// \brief
     /// Our address inside the \see{TransactedFile}.
     AddressType offset{0};
-    Handle handle{0};
+    Handle handle{0, 0};
     std::size_t size{0};
     bool destroyed{false};
 
@@ -102,7 +184,7 @@ public:
     template<typename T, typename... Args>
     static typename T::SharedPtr Create (
             TransactedFile *file,
-            TransactedFile::AddressType offset,
+            AddressType offset,
             Args&&... args) {
         THEKOGANS_UTIL_ASSERT (file != nullptr,
             "TransactedFile::Object::Create called with nullptr for TransactedFile.");
@@ -162,14 +244,17 @@ public:
     /// \brief
     /// Return the offset.
     /// \return offset.
-    inline AddressType GetOffset () const {
+    inline AddressType GetOffset () const noexcept {
         return offset;
     }
-    inline Handle GetHandle () const {
+    inline Handle GetHandle () const noexcept {
         return handle;
     }
+    inline Address GetAddress () const noexcept {
+        return !handle ? Address (offset) : Address (handle);
+    }
 
-    inline bool IsDestroyed () const {
+    inline bool IsDestroyed () const noexcept {
         return destroyed;
     }
     void SetDestroyed ();
@@ -249,7 +334,7 @@ struct _LIB_THEKOGANS_UTIL_DECL ObjectRange : public BlockRange {
     /// \param[in] allocator \see{util::Allocator} in case \see{Range} needs to allocate.
     ObjectRange (
         TransactedFile *file,
-        TransactedFile::AddressType offset,
+        AddressType offset,
         bool nothrow = false,
         util::Allocator::SharedPtr allocator = DefaultAllocator::Instance ());
     /// \brief
@@ -260,7 +345,7 @@ struct _LIB_THEKOGANS_UTIL_DECL ObjectRange : public BlockRange {
     /// \param[in] allocator \see{util::Allocator} in case \see{Range} needs to allocate.
     ObjectRange (
         TransactedFile *file,
-        TransactedFile::AddressType offset,
+        AddressType offset,
         Object &object,
         util::Allocator::SharedPtr allocator = DefaultAllocator::Instance ());
 };
