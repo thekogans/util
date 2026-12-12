@@ -332,8 +332,8 @@ namespace thekogans {
                     /// Entry key.
                     Key *key{nullptr};
                     /// \brief
-                    /// Value block offset.
-                    TransactedFile::OffsetType valueOffset{0};
+                    /// Value address.
+                    TransactedFile::Object::Address valueAddress{0};
                     /// \brief
                     /// \see{Serializable} encapsulating the value.
                     Serializable *value{nullptr};
@@ -469,7 +469,9 @@ namespace thekogans {
                 /// \param[out] it Iterator to update with the inserted entry.
                 /// \return true == entry inserted. false == the entire sub-tree
                 /// rooted at this node is full. Time to split the node.
-                InsertResult Insert (Entry &entry);
+                InsertResult Insert (
+                    Entry &entry,
+                    bool replaceValueIfDuplicate);
                 /// \brief
                 /// Try to recursively delete the given key.
                 /// \param[in] key \see{Key} whose entry we want to delete.
@@ -673,6 +675,9 @@ namespace thekogans {
             bool Insert (
                 Key::SharedPtr key,
                 Serializable::SharedPtr value);
+            bool InsertOrReplace (
+                Key::SharedPtr key,
+                Serializable::SharedPtr value);
             /// \brief
             /// Delete the given key from the btree.
             /// \param[in] key Key to delete.
@@ -867,6 +872,11 @@ namespace thekogans {
             void AssertSorted (
                 Node *node,
                 const Key *&prevKey);
+
+            Node::InsertResult InsertHelper (
+                Key::SharedPtr key,
+                Serializable::SharedPtr value,
+                bool replaceValueIfDuplicate);
 
         protected:
             /// \brief

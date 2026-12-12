@@ -222,7 +222,7 @@ namespace thekogans {
                 if (!valueIsObject) {
                     value->Producer<SerializableEvents>::Unsubscribe (*node);
                 }
-                else {
+                else if (!valueAddress.IsHandle ()) {
                     TransactedFile::Object::SharedPtr object = Serializable::SharedPtr (value);
                     object->Producer<TransactedFile::ObjectEvents>::Unsubscribe (*node);
                 }
@@ -240,7 +240,7 @@ namespace thekogans {
                 if (!valueIsObject) {
                     value->Producer<SerializableEvents>::Subscribe (*node);
                 }
-                else {
+                else if (!valueAddress.IsHandle ()) {
                     TransactedFile::Object::SharedPtr object = Serializable::SharedPtr (value);
                     object->Producer<TransactedFile::ObjectEvents>::Subscribe (*node);
                 }
@@ -254,13 +254,7 @@ namespace thekogans {
                 Node *node,
                 bool valueIsObject) {
             if (valueIsObject) {
-                if (value != nullptr) {
-                    TransactedFile::Object::SharedPtr object = Serializable::SharedPtr (value);
-                    object->FreeBlock ();
-                }
-                else if (valueOffset != 0) {
-                    TransactedFile::Object::DestroyObject (node->GetFile (), valueOffset);
-                }
+                valueAddress.Release (node->GetFile (), dynamic_cast<TransactedFile::Object *> (value));
             }
             Reset (node, valueIsObject, false);
         }
@@ -340,14 +334,19 @@ namespace thekogans {
 
         Serializable::SharedPtr TransactedFileBTree::Node::GetValue (ui32 index) {
             Serializable *val = __atomic_load_n (&entries[index].value, __ATOMIC_ACQUIRE);
-            if (THEKOGANS_UTIL_UNLIKELY (val == nullptr && entries[index].valueOffset != 0)) {
+            if (THEKOGANS_UTIL_UNLIKELY (val == nullptr && entries[index].valueAddress)) {
                 LockGuard<SpinLock> guard (GetFaultInStripe (this, index + 1024));
                 val = __atomic_load_n (&entries[index].value, __ATOMIC_ACQUIRE);
                 if (val == nullptr) {
-                    TransactedFile::ObjectRange valueRange (file, entries[index].valueOffset);
                     TransactedFile::Object::SharedPtr value;
-                    valueRange >> value;
-                    value->Producer<TransactedFile::ObjectEvents>::Subscribe (*this);
+                    if (entries[index].valueAddress.IsHandle ()) {
+                        value = file->GetObjectDepot ()->GetObject (entries[index].valueAddress.GetHandle ());
+                    }
+                    else {
+                        TransactedFile::ObjectRange valueRange (file, entries[index].valueAddress.GetOffset ());
+                        valueRange >> value;
+                        value->Producer<TransactedFile::ObjectEvents>::Subscribe (*this);
+                    }
                     val = value.Release ();
                     __atomic_store_n (&entries[index].value, val, __ATOMIC_RELEASE);
                 }
@@ -503,21 +502,36 @@ namespace thekogans {
             return index < count;
         }
 
-        TransactedFileBTree::Node::InsertResult TransactedFileBTree::Node::Insert (Entry &entry) {
+        TransactedFileBTree::Node::InsertResult TransactedFileBTree::Node::Insert (
+                Entry &entry,
+                bool replaceValueIfDuplicate) {
             ui32 index = 0;
             if (Find (*entry.key, index)) {
                 assert (index < count);
+                if (replaceValueIfDuplicate) {
+                    entry.valueAddress.Retain (
+                        file, dynamic_cast<TransactedFile::Object *> (entry.value), this);
+                    entries[index].valueAddress.Release (
+                        file, dynamic_cast<TransactedFile::Object *> (entries[index].value), this);
+                    if (entries[index].value != nullptr) {
+                        entries[index].value->Release ();
+                    }
+                    entries[index].valueAddress = entry.valueAddress;
+                    entries[index].value = entry.value;
+                    SetDirty ();
+                }
                 return Duplicate;
             }
             Node *child = GetChild (index);
             if (child != nullptr) {
-                InsertResult result = child->Insert (entry);
+                InsertResult result = child->Insert (entry, replaceValueIfDuplicate);
                 if (result == Inserted || result == Duplicate) {
                     return result;
                 }
             }
             if (THEKOGANS_UTIL_LIKELY (!IsFull ())) {
                 InsertEntry (entry, index);
+                entries[index].valueAddress.Retain (file);
                 return Inserted;
             }
             else {
@@ -561,14 +575,14 @@ namespace thekogans {
                     Entry promoted = entries[index];
                     promoted.key = leaf->entries->key;
                     promoted.key->AddRef ();
-                    promoted.valueOffset = leaf->entries->valueOffset;
+                    promoted.valueAddress = leaf->entries->valueAddress;
                     promoted.value = leaf->entries->value;
                     SetEntry (index, promoted);
                     // 3. Transfer value ownership out of leaf->entries (unsubscribe from `leaf`, do NOT release
                     //    `value`, and keep `leaf->entries.key` intact so child->Remove can find & delete it).
                     leaf->entries->Unsubscribe (leaf, btree->header.IsValueIsObject (), false);
                     leaf->entries->value = nullptr;
-                    leaf->entries->valueOffset = 0;
+                    leaf->entries->valueAddress = 0;
                     // 4. Delete the promoted successor key from the right subtree and rebalance.
                     Key::SharedPtr successorKey (entries[index].key);
                     child->Remove (*successorKey);
@@ -838,8 +852,8 @@ namespace thekogans {
                 size += UI32_SIZE + TransactedFile::OffsetTypeSize;
                 for (ui32 i = 0; i < count; ++i) {
                     if (btree->header.IsValueIsObject ()) {
-                             // valueOffset
-                        size += TransactedFile::OffsetTypeSize;
+                             // valueAddress
+                        size += TransactedFile::Object::Address::SIZE;
                     }
                          // rightOffset
                     size += TransactedFile::OffsetTypeSize;
@@ -874,10 +888,10 @@ namespace thekogans {
                     assert (flags == btree->header.flags);
                     for (ui32 i = 0; i < count; ++i) {
                         if (btree->header.IsValueIsObject ()) {
-                            serializer >> entries[i].valueOffset;
+                            serializer >> entries[i].valueAddress;
                         }
                         else {
-                            entries[i].valueOffset = 0;
+                            entries[i].valueAddress = 0;
                         }
                         entries[i].value = nullptr;
                         serializer >> entries[i].rightOffset;
@@ -918,10 +932,10 @@ namespace thekogans {
                 for (ui32 i = 0; i < count; ++i) {
                     if (btree->header.IsValueIsObject ()) {
                         if (entries[i].value != nullptr) {
-                            entries[i].valueOffset =
-                                dynamic_cast<TransactedFile::Object *> (entries[i].value)->GetOffset ();
+                            entries[i].valueAddress =
+                                dynamic_cast<TransactedFile::Object *> (entries[i].value)->GetAddress ();
                         }
-                        serializer << entries[i].valueOffset;
+                        serializer << entries[i].valueAddress;
                     }
                     if (entries[i].right != nullptr) {
                         entries[i].rightOffset = entries[i].right->GetOffset ();
@@ -961,9 +975,9 @@ namespace thekogans {
                             Node::FreeObject (file, leftOffset);
                             for (ui32 i = 0; i < count; ++i) {
                                 if (flags.Test (TransactedFileBTree::Header::FLAGS_VALUE_IS_OBJECT)) {
-                                    TransactedFile::OffsetType valueOffset;
-                                    range >> valueOffset;
-                                    DestroyObject (file, valueOffset);
+                                    TransactedFile::Object::Address valueAddress;
+                                    range >> valueAddress;
+                                    valueAddress.Release (file);
                                 }
                                 TransactedFile::OffsetType rightOffset;
                                 range >> rightOffset;
@@ -1072,55 +1086,13 @@ namespace thekogans {
         bool TransactedFileBTree::Insert (
                 Key::SharedPtr key,
                 Serializable::SharedPtr value) {
-            if (THEKOGANS_UTIL_LIKELY (key != nullptr && value != nullptr &&
-                    key->IsKindOf (header.keyContext.type) &&
-                    ((header.IsValueIsObject () &&
-                        dynamic_refcounted_sharedptr_cast<TransactedFile::Object> (value) != nullptr) ||
-                        header.valueContext.NeedType () || value->IsKindOf (header.valueContext.type)))) {
-                RWLockGuard guard (rwLock, false);
-                key = key->Clone ();
-                TransactedFile::OffsetType valueOffset = 0;
-                if (!header.IsValueIsObject ()) {
-                    Cloneable::SharedPtr clonable = value;
-                    if (clonable != nullptr) {
-                        value = clonable->Clone ();
-                    }
-                }
-                else {
-                    TransactedFile::Object::SharedPtr object = value;
-                    if (object != nullptr) {
-                        valueOffset = object->GetOffset ();
-                    }
-                    else {
-                        THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
-                            THEKOGANS_UTIL_OS_ERROR_CODE_EINVAL);
-                    }
-                }
-                Node::Entry entry{key.Get (), valueOffset, value.Get ()};
-                Node::InsertResult result = root->Insert (entry);
-                if (THEKOGANS_UTIL_UNLIKELY (result == Node::Overflow)) {
-                    // The path to the leaf node is full.
-                    // Create a new root node and make the entry
-                    // its first.
-                    Node *newRoot = Node::Alloc (this, file, 0);
-                    newRoot->Producer<TransactedFile::ObjectEvents>::Subscribe (*this);
-                    root->Producer<TransactedFile::ObjectEvents>::Unsubscribe (*this);
-                    newRoot->SetLeft (root, root->GetOffset ());
-                    newRoot->InsertEntry (entry, 0);
-                    root = newRoot;
-                    result = Node::Inserted;
-                }
-                // If we inserted the key/value pair, take ownership.
-                if (THEKOGANS_UTIL_LIKELY (result == Node::Inserted)) {
-                    key.Release ();
-                    value.Release ();
-                }
-                return result == Node::Inserted;
-            }
-            else {
-                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
-                    THEKOGANS_UTIL_OS_ERROR_CODE_EINVAL);
-            }
+            return InsertHelper (key, value, false) == Node::Inserted;
+        }
+
+        bool TransactedFileBTree::InsertOrReplace (
+                Key::SharedPtr key,
+                Serializable::SharedPtr value) {
+            return InsertHelper (key, value, true) == Node::Inserted;
         }
 
         bool TransactedFileBTree::Remove (const Key &key) {
@@ -1410,6 +1382,67 @@ namespace thekogans {
                     prevKey = node->entries[i].key;
                     AssertSorted (node->GetChild (i + 1), prevKey);
                 }
+            }
+        }
+
+        TransactedFileBTree::Node::InsertResult TransactedFileBTree::InsertHelper (
+                Key::SharedPtr key,
+                Serializable::SharedPtr value,
+                bool replaceValueIfDuplicate) {
+            if (THEKOGANS_UTIL_LIKELY (key != nullptr && value != nullptr &&
+                    key->IsKindOf (header.keyContext.type) &&
+                    ((header.IsValueIsObject () &&
+                        dynamic_refcounted_sharedptr_cast<TransactedFile::Object> (value) != nullptr) ||
+                        header.valueContext.NeedType () || value->IsKindOf (header.valueContext.type)))) {
+                key = key->Clone ();
+                TransactedFile::Object::Address valueAddress{0};
+                if (!header.IsValueIsObject ()) {
+                    Cloneable::SharedPtr clonable = value;
+                    if (clonable != nullptr) {
+                        value = clonable->Clone ();
+                    }
+                }
+                else {
+                    TransactedFile::Object::SharedPtr object = value;
+                    if (object != nullptr) {
+                        valueAddress = object->GetAddress ();
+                    }
+                    else {
+                        THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
+                            THEKOGANS_UTIL_OS_ERROR_CODE_EINVAL);
+                    }
+                }
+                Node::Entry entry{key.Get (), valueAddress, value.Get ()};
+                Node::InsertResult result;
+                {
+                    RWLockGuard guard (rwLock, false);
+                    result = root->Insert (entry, replaceValueIfDuplicate);
+                    if (THEKOGANS_UTIL_UNLIKELY (result == Node::Overflow)) {
+                        // The path to the leaf node is full.
+                        // Create a new root node and make the entry
+                        // its first.
+                        Node *newRoot = Node::Alloc (this, file, 0);
+                        newRoot->Producer<TransactedFile::ObjectEvents>::Subscribe (*this);
+                        root->Producer<TransactedFile::ObjectEvents>::Unsubscribe (*this);
+                        newRoot->SetLeft (root, root->GetOffset ());
+                        newRoot->InsertEntry (entry, 0);
+                        root = newRoot;
+                        result = Node::Inserted;
+                    }
+                }
+                // If we inserted the key/value pair, take ownership.
+                if (THEKOGANS_UTIL_LIKELY (result == Node::Inserted)) {
+                    key.Release ();
+                    value.Release ();
+                }
+                else if (result == Node::Duplicate && replaceValueIfDuplicate) {
+                    value.Release ();
+                }
+                return result;
+            }
+            else {
+                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
+                    THEKOGANS_UTIL_OS_ERROR_CODE_EINVAL);
             }
         }
 

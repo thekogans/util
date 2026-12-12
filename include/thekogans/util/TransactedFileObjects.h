@@ -33,7 +33,7 @@ namespace thekogans {
         /// \brief
         /// Variable size string object.
         struct _LIB_THEKOGANS_UTIL_DECL StringObject :
-                public virtual TransactedFile::Object,
+                public TransactedFile::Object,
                 public StringValue {
             /// \brief
             /// StringObject is a \see{TransactedFile::Object}.
@@ -61,7 +61,7 @@ namespace thekogans {
         /// ArrayObject is a template for storing arrays of types.
         template<typename T>
         struct ArrayObject :
-                public virtual TransactedFile::Object,
+                public TransactedFile::Object,
                 public ArrayValue<T> {
             /// \brief
             /// StringArrayObject is a \see{TransactedFile::Object}.

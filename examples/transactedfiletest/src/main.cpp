@@ -9,6 +9,7 @@
 #include <thekogans/util/TransactedFileTypeDictionary.h>
 #include <thekogans/util/TransactedFileBTreeAllocator.h>
 #include <thekogans/util/TransactedFileBTreeRegistry.h>
+#include <thekogans/util/TransactedFileSlabObjectDepot.h>
 #include <thekogans/util/TransactedFileObjects.h>
 
 using namespace thekogans::util;
@@ -181,7 +182,7 @@ void RunAllocatorTest (const std::string &dbPath) {
             new TransactedFileTypeDictionary,
             new TransactedFileBTreeAllocator,
             new TransactedFileBTreeRegistry,
-            new TransactedFile::ObjectDepot,
+            new TransactedFileSlabObjectDepot,
             true);
         verifyHeap (file.Get (), stepName);
         dumpStats (file.Get (), stepName);
@@ -544,7 +545,7 @@ void RunMultiThreadedTortureTest (const std::string &dbPath) {
             new TransactedFileTypeDictionary,
             new TransactedFileBTreeAllocator,
             new TransactedFileBTreeRegistry (true, 64),
-            new TransactedFile::ObjectDepot,
+            new TransactedFileSlabObjectDepot,
             true);
     }
 
@@ -666,7 +667,7 @@ void RunTransactedFileTortureTest (const std::string &dbPath) {
             new TransactedFileTypeDictionary,
             new TransactedFileBTreeAllocator,
             new TransactedFileBTreeRegistry,
-            new TransactedFile::ObjectDepot,
+            new TransactedFileSlabObjectDepot,
             true);
     }
 
@@ -845,7 +846,7 @@ void TestTransactedFileBTreeIterators (const std::string &dbPath) {
         new TransactedFileTypeDictionary,
         new TransactedFileBTreeAllocator,
         new TransactedFileBTreeRegistry,
-        new TransactedFile::ObjectDepot,
+        new TransactedFileSlabObjectDepot,
         true);
 
     std::vector<std::string> expected;
@@ -955,7 +956,7 @@ void TestTransactedFileBTreeIteratorEdgeCases (const std::string &dbPath) {
         new TransactedFileTypeDictionary,
         new TransactedFileBTreeAllocator,
         new TransactedFileBTreeRegistry,
-        new TransactedFile::ObjectDepot,
+        new TransactedFileSlabObjectDepot,
         true);
 
     // 1. Empty B-tree: every lookup must immediately return End() / IsFinished()

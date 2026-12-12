@@ -24,6 +24,7 @@
 #include "thekogans/util/TransactedFileTypeDictionary.h"
 #include "thekogans/util/TransactedFileBTreeAllocator.h"
 #include "thekogans/util/TransactedFileBTreeRegistry.h"
+#include "thekogans/util/TransactedFileSlabObjectDepot.h"
 #include "thekogans/pathfinder/Options.h"
 
 namespace thekogans {
@@ -63,7 +64,7 @@ namespace thekogans {
                         new util::TransactedFileTypeDictionary,
                         new util::TransactedFileBTreeAllocator (allocatorEntriesPerNode),
                         new util::TransactedFileBTreeRegistry (registryValueIsObject, registryEntriesPerNode),
-                        new util::TransactedFile::ObjectDepot);
+                        new util::TransactedFileSlabObjectDepot);
                 }
             }
 

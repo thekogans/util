@@ -98,7 +98,10 @@ namespace thekogans {
                     file->registry.Reset ();
                 }
                 if (file->objectDepot != nullptr) {
-                    file->objectDepot->Producer<ObjectEvents>::Unsubscribe (*this);
+                    Object::SharedPtr object = file->objectDepot;
+                    if (object != nullptr) {
+                        object->Producer<ObjectEvents>::Unsubscribe (*this);
+                    }
                     file->objectDepot.Reset ();
                 }
                 serializer >> bitsPerSegment >> bitsPerLevel >> bitsPerPage >> bitsPerAddress >>
@@ -130,9 +133,11 @@ namespace thekogans {
                 }
                 {
                     ObjectRange objectDepotRange (file, objectDepotOffset);
-                    objectDepotRange >> file->objectDepot;
+                    Object::SharedPtr object;
+                    objectDepotRange >> object;
+                    file->objectDepot = object;
                     assert (file->objectDepot != nullptr);
-                    file->objectDepot->Producer<ObjectEvents>::Subscribe (*this);
+                    object->Producer<ObjectEvents>::Subscribe (*this);
                 }
             }
             else {
@@ -163,7 +168,10 @@ namespace thekogans {
                 }
             }
             if (file->objectDepot != nullptr) {
-                objectDepotOffset = file->objectDepot->GetOffset ();
+                Object::SharedPtr object = file->objectDepot;
+                if (object != nullptr) {
+                    objectDepotOffset = object->GetOffset ();
+                }
             }
             serializer << MAGIC32 << bitsPerSegment << bitsPerLevel << bitsPerPage << bitsPerAddress <<
                 flags << dictionaryOffset << allocatorOffset << registryOffset << objectDepotOffset;
@@ -201,8 +209,11 @@ namespace thekogans {
                     }
                 }
                 {
-                    file->objectDepot->Producer<ObjectEvents>::Subscribe (*this);
-                    file->objectDepot->Init (file, 0);
+                    Object::SharedPtr object = file->objectDepot;
+                    if (THEKOGANS_UTIL_LIKELY (object != nullptr)) {
+                        object->Producer<ObjectEvents>::Subscribe (*this);
+                        object->Init (file, 0);
+                    }
                 }
             }
         }
@@ -229,7 +240,12 @@ namespace thekogans {
                     object->GetBlockMap (allocatedBlockMap, referencedBlockMap);
                 }
             }
-            file->objectDepot->GetBlockMap (allocatedBlockMap, referencedBlockMap);
+            {
+                Object::SharedPtr object = file->objectDepot;
+                if (THEKOGANS_UTIL_LIKELY (object != nullptr)) {
+                    object->GetBlockMap (allocatedBlockMap, referencedBlockMap);
+                }
+            }
         }
 
     } // namespace util

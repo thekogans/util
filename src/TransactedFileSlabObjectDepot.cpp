@@ -1,21 +1,28 @@
-#include <algorithm>
-#include <atomic>
-#include <cassert>
-#include <cstddef>
-#include <cstdint>
-#include <memory>
-#include <mutex>
-#include <type_traits>
-#include <utility>
-#include <vector>
-#include "thekogans/util/TransactedFile.h"
+// Copyright 2011 Boris Kogan (boris@thekogans.net)
+//
+// This file is part of libthekogans_util.
+//
+// libthekogans_util is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// libthekogans_util is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with libthekogans_util. If not, see <http://www.gnu.org/licenses/>.
+
+#include "thekogans/util/TransactedFileSlabObjectDepot.h"
 
 namespace thekogans {
     namespace util {
 
-        THEKOGANS_UTIL_IMPLEMENT_TRANSACTED_FILE_OBJECT (thekogans::util::TransactedFile::ObjectDepot, 1, 0)
+        THEKOGANS_UTIL_IMPLEMENT_TRANSACTED_FILE_OBJECT (thekogans::util::TransactedFileSlabObjectDepot, 1, 0)
 
-        Serializer &operator >> (Serializer &serializer, TransactedFile::ObjectDepot::Header &header) {
+        Serializer &operator >> (Serializer &serializer, TransactedFileSlabObjectDepot::Header &header) {
             serializer >> header.maxSlabs >> header.maxSlotsPerSlab >> header.slotCount >> header.freeHead;
             header.slabs.resize (header.maxSlabs);
             for (ui32 i = 0; i < header.maxSlabs; ++i) {
@@ -24,7 +31,7 @@ namespace thekogans {
             return serializer;
         }
 
-        Serializer &operator << (Serializer &serializer, const TransactedFile::ObjectDepot::Header &header) {
+        Serializer &operator << (Serializer &serializer, const TransactedFileSlabObjectDepot::Header &header) {
             serializer << header.maxSlabs << header.maxSlotsPerSlab << header.slotCount << header.freeHead;
             for (ui32 i = 0; i < header.maxSlabs; ++i) {
                 serializer << header.slabs[i];
@@ -32,7 +39,7 @@ namespace thekogans {
             return serializer;
         }
 
-        Serializer &operator >> (Serializer &serializer, TransactedFile::ObjectDepot::Slot &slot) {
+        Serializer &operator >> (Serializer &serializer, TransactedFileSlabObjectDepot::Slot &slot) {
             ui32 generation;
             ui32 freeNext;
             serializer >> generation >> slot.references >> slot.offset >> freeNext;
@@ -41,13 +48,13 @@ namespace thekogans {
             return serializer;
         }
 
-        Serializer &operator << (Serializer &serializer, const TransactedFile::ObjectDepot::Slot &slot) {
+        Serializer &operator << (Serializer &serializer, const TransactedFileSlabObjectDepot::Slot &slot) {
             serializer << slot.handle.GetGeneration () << slot.references << slot.offset <<
                 slot.freeNext.load (std::memory_order_relaxed);
             return serializer;
         }
 
-        std::atomic<TransactedFile::ObjectDepot::Slot *> *TransactedFile::ObjectDepot::AllocSlabs () {
+        std::atomic<TransactedFileSlabObjectDepot::Slot *> *TransactedFileSlabObjectDepot::AllocSlabs () {
             std::atomic<Slot *> *slabs = new std::atomic<Slot *>[header.maxSlabs];
             for (std::size_t i = 0; i < header.maxSlabs; ++i) {
                 slabs[i].store (nullptr, std::memory_order_relaxed);
@@ -55,7 +62,7 @@ namespace thekogans {
             return slabs;
         }
 
-        void TransactedFile::ObjectDepot::FreeSlabs () {
+        void TransactedFileSlabObjectDepot::FreeSlabs () {
             if (slabs != nullptr) {
                 for (std::size_t i = 0; i < header.maxSlabs; ++i) {
                     delete [] slabs[i].exchange (nullptr, std::memory_order_relaxed);
@@ -65,7 +72,7 @@ namespace thekogans {
             }
         }
 
-        TransactedFile::ObjectDepot::Slot *TransactedFile::ObjectDepot::GetSlab (
+        TransactedFileSlabObjectDepot::Slot *TransactedFileSlabObjectDepot::GetSlab (
                 ui32 index,
                 bool existing) {
             Slot *slab = nullptr;
@@ -80,7 +87,7 @@ namespace thekogans {
                             ui32 baseIndex = index << slabShift;
                             if (header.slabs[index] == 0) {
                                 header.slabs[index] = file->GetAllocator ()->Alloc (Slot::SIZE * header.maxSlotsPerSlab);
-                                BlockRange range (file, header.slabs[index], false);
+                                TransactedFile::BlockRange range (file, header.slabs[index], false);
                                 for (ui32 i = 0; i < header.maxSlotsPerSlab; ++i) {
                                     range << slab[i];
                                     slab[i].handle = {baseIndex + i, slab[i].handle.GetGeneration ()};
@@ -88,7 +95,7 @@ namespace thekogans {
                                 SetDirty ();
                             }
                             else {
-                                BlockRange range (file, header.slabs[index]);
+                                TransactedFile::BlockRange range (file, header.slabs[index]);
                                 for (ui32 i = 0; i < header.maxSlotsPerSlab; ++i) {
                                     range >> slab[i];
                                     slab[i].handle = {baseIndex + i, slab[i].handle.GetGeneration ()};
@@ -102,7 +109,7 @@ namespace thekogans {
             return slab;
         }
 
-        TransactedFile::ObjectDepot::Slot *TransactedFile::ObjectDepot::GetSlot (
+        TransactedFileSlabObjectDepot::Slot *TransactedFileSlabObjectDepot::GetSlot (
                 ui32 index,
                 bool existing) {
             if (THEKOGANS_UTIL_LIKELY (index < slotCount.load (std::memory_order_acquire))) {
@@ -114,8 +121,8 @@ namespace thekogans {
             return nullptr;
         }
 
-        TransactedFile::ObjectDepot::Slot *TransactedFile::ObjectDepot::AllocSlot () {
-            Object::Handle head = freeHead.load (std::memory_order_acquire);
+        TransactedFileSlabObjectDepot::Slot *TransactedFileSlabObjectDepot::AllocSlot () {
+            TransactedFile::Object::Handle head = freeHead.load (std::memory_order_acquire);
             while (head.GetIndex () != 0) {
                 Slot *slot = GetSlot (head.GetIndex (), false);
                 Object::Handle desired{slot->freeNext.load (std::memory_order_relaxed), head.GetGeneration () + 1};
@@ -140,13 +147,13 @@ namespace thekogans {
             return nullptr;
         }
 
-        void TransactedFile::ObjectDepot::FreeSlot (Slot *slot) noexcept {
+        void TransactedFileSlabObjectDepot::FreeSlot (Slot *slot) noexcept {
             slot->handle.IncGeneration ();
             slot->references = 0;
             slot->offset = 0;
             slot->object.Reset ();
             MarkSlotDirty (slot);
-            Object::Handle head = freeHead.load (std::memory_order_acquire);
+            TransactedFile::Object::Handle head = freeHead.load (std::memory_order_acquire);
             while (true) {
                 slot->freeNext.store (head.GetIndex (), std::memory_order_relaxed);
                 Object::Handle desired{slot->handle.GetIndex (), head.GetGeneration () + 1};
@@ -159,7 +166,7 @@ namespace thekogans {
             }
         }
 
-        void TransactedFile::ObjectDepot::MarkSlotDirty (Slot *slot) noexcept {
+        void TransactedFileSlabObjectDepot::MarkSlotDirty (Slot *slot) noexcept {
             if (!slot->dirty.exchange (true, std::memory_order_acq_rel)) {
                 Slot *head = dirtyHead.load (std::memory_order_relaxed);
                 do {
@@ -172,7 +179,7 @@ namespace thekogans {
             }
         }
 
-        void TransactedFile::ObjectDepot::GetDirtySlots (std::vector<Slot *> &slots) {
+        void TransactedFileSlabObjectDepot::GetDirtySlots (std::vector<Slot *> &slots) {
             slots.clear ();
             Slot *curr = dirtyHead.exchange (nullptr, std::memory_order_acquire);
             while (curr != nullptr) {
@@ -189,17 +196,33 @@ namespace thekogans {
             dirty.store (false, std::memory_order_relaxed);
         }
 
-        TransactedFile::Object::Handle TransactedFile::ObjectDepot::AddObject (Object::SharedPtr object) {
+        // Private to ObjectDepot (friended to TransactedFile maintenance)
+        void TransactedFileSlabObjectDepot::PurgeDeadSlots (const BlockMap &allocatedBlockMap) {
+            const ui32 count = slotCount.load (std::memory_order_relaxed);
+            for (ui32 i = 1; i < count; ++i) {
+                Slot *slot = GetSlot (i, true);
+                if (slot != nullptr && slot->references > 0) {
+                    // Check if the underlying offset is missing from valid allocated blocks
+                    if (slot->offset == 0 || allocatedBlockMap.find (
+                            TransactedFile::Block (file, slot->offset)) == allocatedBlockMap.end ()) {
+                        FreeSlot (slot); // Bumps generation, resets offset/references, pushes to freeHead without calling DestroyObject
+                    }
+                }
+            }
+        }
+
+        TransactedFile::Object::Handle TransactedFileSlabObjectDepot::AddObject (Object::SharedPtr object) {
             if (THEKOGANS_UTIL_LIKELY (object != nullptr)) {
                 if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
                     THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
-                        "Structural Logic Error: TransactedFile::ObjectDepot::Add can only be "
+                        "Structural Logic Error: TransactedFileSlabObjectDepot::Add can only be "
                         "called during transaction in progress and allocation phases (%s).",
-                        Transaction::phaseName[file->GetTransactionPhase ()]);
+                        TransactedFile::Transaction::phaseName[file->GetTransactionPhase ()]);
                 }
-                if (THEKOGANS_UTIL_LIKELY (object->handle)) {
-                    AddObjectReference (object->handle);
-                    return object->handle;
+                TransactedFile::Object::Handle handle = object->GetHandle ();
+                if (THEKOGANS_UTIL_LIKELY (handle)) {
+                    AddObjectReference (handle);
+                    return handle;
                 }
                 else {
                     Slot *slot = AllocSlot ();
@@ -208,17 +231,17 @@ namespace thekogans {
                         slot->references = 1;
                         slot->offset = object->GetOffset ();
                         slot->object.Reset (object.Get ());
-                        object->handle = slot->handle;
+                        SetObjectHandle (*object, slot->handle);
                         object->Producer<ObjectEvents>::Subscribe (*this);
                         MarkSlotDirty (slot);
-                        return object->handle;
+                        return object->GetHandle ();
                     }
                 }
             }
             return {};
         }
 
-        TransactedFile::Object::SharedPtr TransactedFile::ObjectDepot::GetObject (Object::Handle handle) {
+        TransactedFile::Object::SharedPtr TransactedFileSlabObjectDepot::GetObject (Object::Handle handle) {
             Slot *slot = GetSlot (handle.GetIndex (), true);
             if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
                 LockGuard<SpinLock> guard (slot->spinLock);
@@ -226,11 +249,11 @@ namespace thekogans {
                     if (auto existing = slot->object.GetSharedPtr ()) {
                         return existing;
                     }
-                    ObjectRange range (file, slot->offset);
-                    Object::SharedPtr object;
+                    TransactedFile::ObjectRange range (file, slot->offset);
+                    TransactedFile::Object::SharedPtr object;
                     range >> object;
                     if (THEKOGANS_UTIL_LIKELY (object != nullptr)) {
-                        object->handle = handle;
+                        SetObjectHandle (*object, handle);
                         object->Producer<ObjectEvents>::Subscribe (*this);
                         slot->object = object;
                     }
@@ -240,38 +263,74 @@ namespace thekogans {
             return nullptr;
         }
 
-        void TransactedFile::ObjectDepot::AddObjectReference (Object::Handle handle) {
+        ui32 TransactedFileSlabObjectDepot::GetObjectReferences (TransactedFile::Object::Handle handle) {
+            if (THEKOGANS_UTIL_LIKELY (handle)) {
+                Slot *slot = GetSlot (handle.GetIndex (), true);
+                if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
+                    LockGuard<SpinLock> guard (slot->spinLock);
+                    if (slot->handle.GetGeneration () == handle.GetGeneration ()) {
+                        return slot->references;
+                    }
+                    else {
+                        THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
+                            "Structural Logic Error: Stale handle generation (%u != %u) for slot %u.",
+                            handle.GetGeneration (), slot->handle.GetGeneration (), handle.GetIndex ());
+                    }
+                }
+                else {
+                    THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
+                        "Invalid handle passed to GetObjectReferences (%u, %u).",
+                        handle.GetGeneration (), handle.GetIndex ());
+                }
+            }
+            return 0;
+        }
+
+        void TransactedFileSlabObjectDepot::AddObjectReference (Object::Handle handle) {
             if (THEKOGANS_UTIL_LIKELY (handle)) {
                 if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
                     THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
-                        "Structural Logic Error: TransactedFile::ObjectDepot::AddSharedRef can only be "
+                        "Structural Logic Error: TransactedFileSlabObjectDepot::AddSharedRef can only be "
                         "called during transaction in progress and allocation phases (%s).",
-                        Transaction::phaseName[file->GetTransactionPhase ()]);
+                        TransactedFile::Transaction::phaseName[file->GetTransactionPhase ()]);
                 }
                 Slot *slot = GetSlot (handle.GetIndex (), true);
                 if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
                     LockGuard<SpinLock> guard (slot->spinLock);
                     if (THEKOGANS_UTIL_LIKELY (slot->handle.GetGeneration () == handle.GetGeneration ())) {
-                        ++slot->references;
-                        MarkSlotDirty (slot);
+                        if (slot->references > 0) {
+                            ++slot->references;
+                            MarkSlotDirty (slot);
+                        }
+                        else {
+                            THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
+                                "Structural Logic Error: Attempting to add reference to unallocated slot (%u, %u).",
+                                handle.GetIndex (), handle.GetGeneration ());
+                        }
                     }
                     else {
+                        THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
+                            "Structural Logic Error: Stale handle generation (%u != %u) for slot %u.",
+                            handle.GetGeneration (), slot->handle.GetGeneration (), handle.GetIndex ());
                     }
                 }
                 else {
+                    THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
+                        "Invalid handle passed to AddObjectReference (%u, %u).",
+                        handle.GetGeneration (), handle.GetIndex ());
                 }
             }
         }
 
-        void TransactedFile::ObjectDepot::ReleaseObjectReference (Object::Handle handle) {
+        void TransactedFileSlabObjectDepot::ReleaseObjectReference (Object::Handle handle) {
             if (THEKOGANS_UTIL_LIKELY (handle)) {
                 if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
                     THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
-                        "Structural Logic Error: TransactedFile::ObjectDepot::ReleaseSharedRef can only be "
+                        "Structural Logic Error: TransactedFileSlabObjectDepot::ReleaseSharedRef can only be "
                         "called during transaction in progress and allocation phases (%s).",
-                        Transaction::phaseName[file->GetTransactionPhase ()]);
+                        TransactedFile::Transaction::phaseName[file->GetTransactionPhase ()]);
                 }
-                OffsetType offset{0};
+                TransactedFile::OffsetType offset{0};
                 Slot *slot = GetSlot (handle.GetIndex (), true);
                 if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
                     LockGuard<SpinLock> guard (slot->spinLock);
@@ -282,14 +341,26 @@ namespace thekogans {
                                 offset = slot->offset;
                                 FreeSlot (slot);
                             }
+                            else {
+                                MarkSlotDirty (slot);
+                            }
                         }
                         else {
+                            THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
+                                "Structural Logic Error: Attempting to release reference on an unallocated slot (%u, %u).",
+                                handle.GetIndex (), handle.GetGeneration ());
                         }
                     }
                     else {
+                        THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
+                            "Structural Logic Error: Stale handle generation (%u != %u) for slot %u.",
+                            handle.GetGeneration (), slot->handle.GetGeneration (), handle.GetIndex ());
                     }
                 }
                 else {
+                    THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
+                        "Invalid handle passed to ReleaseObjectReference (%u, %u).",
+                        handle.GetGeneration (), handle.GetIndex ());
                 }
                 if (offset != 0) {
                     Object::DestroyObject (file, offset);
@@ -297,11 +368,22 @@ namespace thekogans {
             }
         }
 
-        std::size_t TransactedFile::ObjectDepot::Size (Serializer &serializer) noexcept {
+        bool TransactedFileSlabObjectDepot::IsHandleValid (Object::Handle handle) {
+            if (handle) {
+                Slot *slot = GetSlot (handle.GetIndex (), true);
+                if (THEKOGANS_UTIL_LIKELY (slot != nullptr)) {
+                    LockGuard<SpinLock> guard (slot->spinLock);
+                    return slot->handle.GetGeneration () == handle.GetGeneration () && slot->references > 0;
+                }
+            }
+            return false;
+        }
+
+        std::size_t TransactedFileSlabObjectDepot::Size (Serializer &serializer) noexcept {
             return header.Size (serializer);
         }
 
-        void TransactedFile::ObjectDepot::Read (Serializer &serializer) {
+        void TransactedFileSlabObjectDepot::Read (Serializer &serializer) {
             ui32 magic;
             serializer >> magic;
             if (magic == MAGIC32) {
@@ -318,7 +400,7 @@ namespace thekogans {
             }
         }
 
-        void TransactedFile::ObjectDepot::Write (Serializer &serializer) {
+        void TransactedFileSlabObjectDepot::Write (Serializer &serializer) {
             header.slotCount = slotCount.load (std::memory_order_relaxed);
             header.freeHead = freeHead.load (std::memory_order_relaxed).GetIndex ();
             serializer << MAGIC32 << header;
@@ -327,35 +409,35 @@ namespace thekogans {
             for (const Slot *slot : dirtySlots) {
                 ui32 slabIndex = slot->handle.GetIndex () >> slabShift;
                 ui32 slotIndex = slot->handle.GetIndex () & slabMask;
-                Range range (file, header.slabs[slabIndex] + Slot::SIZE * slotIndex, Slot::SIZE, false);
+                TransactedFile::Range range (file, header.slabs[slabIndex] + Slot::SIZE * slotIndex, Slot::SIZE, false);
                 range << *slot;
             }
         }
 
-        void TransactedFile::ObjectDepot::FreeObject (
+        void TransactedFileSlabObjectDepot::FreeObject (
                 TransactedFile *file,
-                OffsetType offset) {
+                TransactedFile::OffsetType offset) {
             if (THEKOGANS_UTIL_LIKELY (file != nullptr && offset != 0)) {
-                ObjectRange range (file, offset);
+                TransactedFile::ObjectRange range (file, offset);
                 Header header;
                 range >> header;
                 for (ui32 i = 0; i < header.maxSlabs; ++i) {
                     file->GetAllocator ()->Free (header.slabs[i]);
                 }
-                Object::FreeObject (file, offset);
+                TransactedFile::Object::FreeObject (file, offset);
             }
         }
 
-        void TransactedFile::ObjectDepot::SetDirty () {
+        void TransactedFileSlabObjectDepot::SetDirty () {
             if (!dirty.exchange (true, std::memory_order_acq_rel)) {
-                Object::SetDirty ();
+                TransactedFile::Object::SetDirty ();
             }
         }
 
-        void TransactedFile::ObjectDepot::GetBlockMap (
+        void TransactedFileSlabObjectDepot::GetBlockMap (
                 BlockMap &allocatedBlockMap,
                 BlockMap &referencedBlockMap) {
-            Object::GetBlockMap (allocatedBlockMap, referencedBlockMap);
+            TransactedFile::Object::GetBlockMap (allocatedBlockMap, referencedBlockMap);
             for (ui32 i = 0; i < header.maxSlabs; ++i) {
                 if (header.slabs[i] != 0) {
                     RecordReference (file, header.slabs[i], allocatedBlockMap);
@@ -363,10 +445,10 @@ namespace thekogans {
             }
         }
 
-        void TransactedFile::ObjectDepot::OnTransactedFileObjectAllocBlock (Object::SharedPtr object) noexcept {
+        void TransactedFileSlabObjectDepot::OnTransactedFileObjectAllocBlock (Object::SharedPtr object) noexcept {
             if (object != nullptr) {
-                Object::Handle handle = object->GetHandle ();
-                if (THEKOGANS_UTIL_LIKELY (handle.GetIndex () != 0)) {
+                TransactedFile::Object::Handle handle = object->GetHandle ();
+                if (THEKOGANS_UTIL_LIKELY (handle)) {
                     Slot *slot = GetSlot (handle.GetIndex (), true);
                     if (slot != nullptr) {
                         LockGuard<SpinLock> guard (slot->spinLock);

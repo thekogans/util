@@ -22,6 +22,7 @@
     #include "thekogans/util/TransactedFileBTreeAllocatorBTree.h"
     #include "thekogans/util/TransactedFileBTreeAllocator.h"
     #include "thekogans/util/TransactedFileBTreeRegistry.h"
+    #include "thekogans/util/TransactedFileSlabObjectDepot.h"
     #include "thekogans/util/TransactedFileBTree.h"
     #include "thekogans/util/TransactedFileObjects.h"
 #endif // defined (THEKOGANS_UTIL_TYPE_Static)
@@ -37,6 +38,7 @@ namespace thekogans {
             TransactedFileTypeDictionary::StaticInitEx ();
             TransactedFileBTreeAllocator::StaticInitEx ();
             TransactedFileBTreeRegistry::StaticInitEx ();
+            TransactedFileSlabObjectDepot::StaticInitEx ();
             TransactedFileBTreeAllocatorBTree::Node::StaticInitEx ();
             TransactedFileBTreeAllocatorBTree::StaticInitEx ();
             TransactedFileBTree::Node::StaticInitEx ();

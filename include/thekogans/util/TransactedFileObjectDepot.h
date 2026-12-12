@@ -15,115 +15,18 @@
 // You should have received a copy of the GNU General Public License
 // along with libthekogans_util. If not, see <http://www.gnu.org/licenses/>.
 
-struct _LIB_THEKOGANS_UTIL_DECL ObjectDepot :
-        public Object,
-        public Subscriber<ObjectEvents> {
-    THEKOGANS_UTIL_DECLARE_TRANSACTED_FILE_OBJECT (ObjectDepot)
+struct _LIB_THEKOGANS_UTIL_DECL ObjectDepot : public virtual RefCounted {
+    THEKOGANS_UTIL_DECLARE_REF_COUNTED_POINTERS (ObjectDepot)
 
-    static constexpr ui32 DEFAULT_MAX_SLABS = 1024;
-    static constexpr ui32 DEFAULT_MAX_SLOTS_PER_SLAB = 1024;
+    virtual Object::Handle AddObject (Object::SharedPtr /*object*/) = 0;
+    virtual Object::SharedPtr GetObject (Object::Handle /*handle*/) = 0;
+    virtual ui32 GetObjectReferences (Object::Handle /*handle*/) = 0;
+    virtual void AddObjectReference (Object::Handle /*handle*/) = 0;
+    virtual void ReleaseObjectReference (Object::Handle /*handle*/) = 0;
+    virtual bool IsHandleValid (Object::Handle /*handle*/) = 0;
 
-private:
-    struct Header {
-        ui32 maxSlabs{DEFAULT_MAX_SLABS};
-        ui32 maxSlotsPerSlab{DEFAULT_MAX_SLOTS_PER_SLAB};
-        ui32 slotCount{1};
-        ui32 freeHead{0};
-        std::vector<OffsetType> slabs;
-
-        Header (
-            ui32 maxSlabs_ = DEFAULT_MAX_SLABS,
-            ui32 maxSlotsPerSlab_ = DEFAULT_MAX_SLOTS_PER_SLAB) :
-            maxSlabs (maxSlabs_),
-            maxSlotsPerSlab (maxSlotsPerSlab_),
-            slabs (maxSlabs, 0) {}
-
-        inline std::size_t Size (Serializer & /*serializer*/) noexcept {
-            return
-                UI32_SIZE +                // magic
-                UI32_SIZE +                // maxSlabs
-                UI32_SIZE +                // maxSlotsPerSlab
-                UI32_SIZE +                // slotCount
-                UI32_SIZE +                // freeHead
-                OffsetTypeSize * maxSlabs; // slabs
-        }
-    } header;
-
-    friend Serializer &operator >> (Serializer &serializer, Header &header);
-    friend Serializer &operator << (Serializer &serializer, const Header &header);
-
-    struct alignas(64) Slot {
-        Object::Handle handle{0, 0};            // Immutable once initialized
-        ui32 references{0};
-        OffsetType offset{0};
-        std::atomic<ui32> freeNext{0};          // Treiber freelist link
-        std::atomic<bool> dirty{false};         // Dirty-list claim gate
-        Slot *dirtyNext{nullptr};               // Intrusive dirty-list link
-        TransactedFile::Object::WeakPtr object; // Single-owner weak reference
-        SpinLock spinLock;                      // Per-slot object lifetime lock
-
-        static constexpr std::size_t SIZE = UI32_SIZE + UI32_SIZE + UI64_SIZE + UI32_SIZE;
-    };
-
-    friend Serializer &operator >> (Serializer &serializer, Slot &slot);
-    friend Serializer &operator << (Serializer &serializer, const Slot &slot);
-
-    ui32 maxSlots;
-    ui32 slabShift;
-    ui32 slabMask;
-    std::atomic<ui32> slotCount{1};
-    std::atomic<Object::Handle> freeHead{};
-    std::atomic<Slot *> *slabs{nullptr};
-    std::atomic<Slot *> dirtyHead{nullptr};
-    std::atomic<bool> dirty{false};
-    SpinLock spinLock;
-
-    std::atomic<Slot *> *AllocSlabs ();
-    void FreeSlabs ();
-    Slot *GetSlab (
-        ui32 index,
-        bool existing);
-    Slot *GetSlot (
-        ui32 index,
-        bool existing);
-    Slot *AllocSlot ();
-    void FreeSlot (Slot *slot) noexcept;
-    void MarkSlotDirty (Slot *slot) noexcept;
-    void GetDirtySlots (std::vector<Slot *> &slots);
-
-public:
-    ObjectDepot (
-        ui32 maxSlabs = DEFAULT_MAX_SLABS,
-        ui32 maxSlotsPerSlab = DEFAULT_MAX_SLOTS_PER_SLAB) :
-        header (Align (maxSlabs), Align (maxSlotsPerSlab)),
-        maxSlots (header.maxSlabs * header.maxSlotsPerSlab),
-        slabShift (countr_zero (header.maxSlotsPerSlab)),
-        slabMask ((1u << slabShift) - 1),
-        slabs (AllocSlabs ()) {}
-    ~ObjectDepot () {
-        FreeSlabs ();
+protected:
+    void SetObjectHandle (Object &object, Object::Handle handle) {
+        object.handle = handle;
     }
-
-    Object::Handle AddObject (Object::SharedPtr object);
-    Object::SharedPtr GetObject (Object::Handle handle);
-    void AddObjectReference (Object::Handle handle);
-    void ReleaseObjectReference (Object::Handle handle);
-
-    // Serializable
-    virtual std::size_t Size (Serializer &serializer) noexcept override;
-    virtual void Read (Serializer &serializer) override;
-    virtual void Write (Serializer &serializer) override;
-
-    // TransactedFile::Object
-    static void FreeObject (
-        TransactedFile *file,
-        OffsetType offset);
-    virtual void SetDirty () override;
-    virtual void GetBlockMap (
-        BlockMap &allocatedBlockMap,
-        BlockMap &referencedBlockMap) override;
-
-    // Subscriber<TransactedFile::ObjectEvents>
-    virtual void OnTransactedFileObjectAllocBlock (
-        Object::SharedPtr object) noexcept override;
 };

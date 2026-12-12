@@ -124,6 +124,11 @@ struct _LIB_THEKOGANS_UTIL_DECL Object :
             return SIZE;
         }
 
+        inline Address &operator = (ui64 value_) {
+            value = value_;
+            return *this;
+        }
+
         constexpr bool IsHandle () const noexcept {
             return (value & HANDLE_MASK) != 0;
         }
@@ -179,7 +184,10 @@ struct _LIB_THEKOGANS_UTIL_DECL Object :
                 if (object != nullptr && subscriber != nullptr) {
                     object->Producer<ObjectEvents>::Unsubscribe (*subscriber);
                 }
-                if (GetOffset () != 0) {
+                if (object != nullptr) {
+                    object->FreeBlock ();
+                }
+                else if (GetOffset () != 0) {
                     Object::DestroyObject (file, GetOffset ());
                 }
             }
@@ -284,7 +292,7 @@ public:
         return handle;
     }
     inline Address GetAddress () const noexcept {
-        return !handle ? Address (offset) : Address (handle);
+        return handle ? Address (handle) : Address (offset);
     }
 
     inline bool IsDestroyed () const noexcept {
