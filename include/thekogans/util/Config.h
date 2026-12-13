@@ -114,7 +114,7 @@
         } while (false)
     /// \def THEKOGANS_UTIL_DEBUG_BREAK
     /// Trigger a debug break.
-    //#define THEKOGANS_UTIL_DEBUG_BREAK_ON_THROW
+    #define THEKOGANS_UTIL_DEBUG_BREAK_ON_THROW
     #if defined (THEKOGANS_UTIL_DEBUG_BREAK_ON_THROW)
         #if defined (_MSC_VER)
             #define THEKOGANS_UTIL_DEBUG_BREAK __debugbreak ();

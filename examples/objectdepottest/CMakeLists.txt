@@ -38,6 +38,9 @@ target_include_directories(thekogans_objectdepottest PRIVATE
 
 # Program Source Units
 target_sources(thekogans_objectdepottest PRIVATE
+    src/RunObjectDepotTest.cpp
+    src/StressTestObjectDepot.cpp
+    src/TortureTestObjectDepot.cpp
     src/main.cpp
 )
 

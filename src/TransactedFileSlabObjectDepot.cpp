@@ -20,22 +20,18 @@
 namespace thekogans {
     namespace util {
 
-        THEKOGANS_UTIL_IMPLEMENT_TRANSACTED_FILE_OBJECT (thekogans::util::TransactedFileSlabObjectDepot, 1, 0)
+        THEKOGANS_UTIL_IMPLEMENT_TRANSACTED_FILE_OBJECT (
+            thekogans::util::TransactedFileSlabObjectDepot,
+            1,
+            TransactedFileSlabObjectDepot::Header::SIZE)
 
         Serializer &operator >> (Serializer &serializer, TransactedFileSlabObjectDepot::Header &header) {
-            serializer >> header.maxSlabs >> header.maxSlotsPerSlab >> header.slotCount >> header.freeHead;
-            header.slabs.resize (header.maxSlabs);
-            for (ui32 i = 0; i < header.maxSlabs; ++i) {
-                serializer >> header.slabs[i];
-            }
+            serializer >> header.maxSlabs >> header.maxSlotsPerSlab >> header.slotCount >> header.freeHead >> header.slabsOffset;
             return serializer;
         }
 
         Serializer &operator << (Serializer &serializer, const TransactedFileSlabObjectDepot::Header &header) {
-            serializer << header.maxSlabs << header.maxSlotsPerSlab << header.slotCount << header.freeHead;
-            for (ui32 i = 0; i < header.maxSlabs; ++i) {
-                serializer << header.slabs[i];
-            }
+            serializer << header.maxSlabs << header.maxSlotsPerSlab << header.slotCount << header.freeHead << header.slabsOffset;
             return serializer;
         }
 
@@ -43,8 +39,11 @@ namespace thekogans {
             ui32 generation;
             ui32 freeNext;
             serializer >> generation >> slot.references >> slot.offset >> freeNext;
-            slot.handle = {0, generation};
+            slot.handle = {slot.handle.GetIndex (), generation};
             slot.freeNext.store (freeNext, std::memory_order_relaxed);
+            slot.dirty.store (false, std::memory_order_relaxed);
+            slot.dirtyNext = nullptr;
+            slot.object.Reset ();
             return serializer;
         }
 
@@ -87,10 +86,11 @@ namespace thekogans {
                             ui32 baseIndex = index << slabShift;
                             if (header.slabs[index] == 0) {
                                 header.slabs[index] = file->GetAllocator ()->Alloc (Slot::SIZE * header.maxSlotsPerSlab);
+                                dirtySlabs.push_back (index);
                                 TransactedFile::BlockRange range (file, header.slabs[index], false);
                                 for (ui32 i = 0; i < header.maxSlotsPerSlab; ++i) {
                                     range << slab[i];
-                                    slab[i].handle = {baseIndex + i, slab[i].handle.GetGeneration ()};
+                                    slab[i].handle = {baseIndex++, slab[i].handle.GetGeneration ()};
                                 }
                                 SetDirty ();
                             }
@@ -98,7 +98,7 @@ namespace thekogans {
                                 TransactedFile::BlockRange range (file, header.slabs[index]);
                                 for (ui32 i = 0; i < header.maxSlotsPerSlab; ++i) {
                                     range >> slab[i];
-                                    slab[i].handle = {baseIndex + i, slab[i].handle.GetGeneration ()};
+                                    slab[i].handle = {baseIndex++, slab[i].handle.GetGeneration ()};
                                 }
                             }
                             slabs[index].store (slab, std::memory_order_release);
@@ -215,8 +215,8 @@ namespace thekogans {
             if (THEKOGANS_UTIL_LIKELY (object != nullptr)) {
                 if (THEKOGANS_UTIL_UNLIKELY (!file->CheckCanMutate ())) {
                     THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
-                        "Structural Logic Error: TransactedFileSlabObjectDepot::Add can only be "
-                        "called during transaction in progress and allocation phases (%s).",
+                        "Structural Logic Error: TransactedFileSlabObjectDepot::AddObject can "
+                        "only be called during transaction in progress and allocation phases (%s).",
                         TransactedFile::Transaction::phaseName[file->GetTransactionPhase ()]);
                 }
                 TransactedFile::Object::Handle handle = object->GetHandle ();
@@ -249,13 +249,15 @@ namespace thekogans {
                     if (auto existing = slot->object.GetSharedPtr ()) {
                         return existing;
                     }
-                    TransactedFile::ObjectRange range (file, slot->offset);
                     TransactedFile::Object::SharedPtr object;
-                    range >> object;
-                    if (THEKOGANS_UTIL_LIKELY (object != nullptr)) {
-                        SetObjectHandle (*object, handle);
-                        object->Producer<ObjectEvents>::Subscribe (*this);
-                        slot->object = object;
+                    if (slot->offset != 0) {
+                        TransactedFile::ObjectRange range (file, slot->offset);
+                        range >> object;
+                        if (THEKOGANS_UTIL_LIKELY (object != nullptr)) {
+                            SetObjectHandle (*object, handle);
+                            object->Producer<ObjectEvents>::Subscribe (*this);
+                            slot->object = object;
+                        }
                     }
                     return object;
                 }
@@ -379,39 +381,88 @@ namespace thekogans {
             return false;
         }
 
-        std::size_t TransactedFileSlabObjectDepot::Size (Serializer &serializer) noexcept {
-            return header.Size (serializer);
-        }
-
         void TransactedFileSlabObjectDepot::Read (Serializer &serializer) {
             ui32 magic;
             serializer >> magic;
             if (magic == MAGIC32) {
-                FreeSlabs ();
+                if (header.slabsOffset == 0) {
+                    FreeSlabs ();
+                }
                 serializer >> header;
                 maxSlots = header.maxSlabs * header.maxSlotsPerSlab;
                 slabShift = countr_zero (header.maxSlotsPerSlab);
                 slabMask = (1u << slabShift) - 1;
                 slotCount.store (header.slotCount, std::memory_order_relaxed);
                 freeHead.store ({header.freeHead, 0}, std::memory_order_relaxed);
-                slabs = AllocSlabs ();
-                dirtyHead = nullptr;
-                dirty = false;
+                if (slabs == nullptr) {
+                    if (header.slabsOffset != 0) {
+                        header.slabs.resize (header.maxSlabs);
+                        TransactedFile::BlockRange range (file, header.slabsOffset);
+                        for (ui32 i = 0; i < header.maxSlabs; ++i) {
+                            range >> header.slabs[i];
+                        }
+                    }
+                    else {
+                        header.slabs.assign (header.maxSlabs, 0);
+                    }
+                    slabs = AllocSlabs ();
+                }
+                else {
+                    for (ui32 slabIndex : dirtySlabs) {
+                        header.slabs[slabIndex] = 0;
+                    }
+                    std::vector<Slot *> dirtySlots;
+                    GetDirtySlots (dirtySlots);
+                    for (Slot *slot : dirtySlots) {
+                        ui32 slabIndex = slot->handle.GetIndex () >> slabShift;
+                        if (header.slabs[slabIndex] != 0) {
+                            ui32 slotIndex = slot->handle.GetIndex () & slabMask;
+                            TransactedFile::Range range (
+                                file, header.slabs[slabIndex] + Slot::SIZE * slotIndex, Slot::SIZE);
+                            range >> *slot;
+                        }
+                    }
+                    for (ui32 slabIndex : dirtySlabs) {
+                        delete [] slabs[slabIndex].exchange (nullptr, std::memory_order_relaxed);
+                    }
+                    dirtySlabs.clear ();
+                }
             }
         }
 
         void TransactedFileSlabObjectDepot::Write (Serializer &serializer) {
+            if (!dirtySlabs.empty ()) {
+                std::sort (dirtySlabs.begin (), dirtySlabs.end ());
+                for (ui32 slabIndex : dirtySlabs) {
+                    TransactedFile::Range range (
+                        file,
+                        header.slabsOffset + TransactedFile::OffsetTypeSize * slabIndex,
+                        TransactedFile::OffsetTypeSize,
+                        false);
+                    range << header.slabs[slabIndex];
+                }
+                dirtySlabs.clear ();
+            }
+            std::vector<Slot *> dirtySlots;
+            GetDirtySlots (dirtySlots);
+            for (Slot *slot : dirtySlots) {
+                // Free abandoned slot.
+                if (slot->references > 0 && slot->offset == 0) {
+                    slot->handle.IncGeneration ();
+                    slot->references = 0;
+                    slot->object.Reset ();
+                    slot->freeNext = freeHead.load (std::memory_order_relaxed).GetIndex ();
+                    freeHead.store ({slot->freeNext, 0}, std::memory_order_relaxed);
+                }
+                ui32 slabIndex = slot->handle.GetIndex () >> slabShift;
+                ui32 slotIndex = slot->handle.GetIndex () & slabMask;
+                TransactedFile::Range range (
+                    file, header.slabs[slabIndex] + Slot::SIZE * slotIndex, Slot::SIZE, false);
+                range << *slot;
+            }
             header.slotCount = slotCount.load (std::memory_order_relaxed);
             header.freeHead = freeHead.load (std::memory_order_relaxed).GetIndex ();
             serializer << MAGIC32 << header;
-            std::vector<Slot *> dirtySlots;
-            GetDirtySlots (dirtySlots);
-            for (const Slot *slot : dirtySlots) {
-                ui32 slabIndex = slot->handle.GetIndex () >> slabShift;
-                ui32 slotIndex = slot->handle.GetIndex () & slabMask;
-                TransactedFile::Range range (file, header.slabs[slabIndex] + Slot::SIZE * slotIndex, Slot::SIZE, false);
-                range << *slot;
-            }
         }
 
         void TransactedFileSlabObjectDepot::FreeObject (
@@ -421,9 +472,15 @@ namespace thekogans {
                 TransactedFile::ObjectRange range (file, offset);
                 Header header;
                 range >> header;
-                for (ui32 i = 0; i < header.maxSlabs; ++i) {
-                    file->GetAllocator ()->Free (header.slabs[i]);
+                {
+                    TransactedFile::BlockRange range (file, header.slabsOffset);
+                    for (ui32 i = 0; i < header.maxSlabs; ++i) {
+                        TransactedFile::OffsetType slabOffset;
+                        range >> slabOffset;
+                        file->GetAllocator ()->Free (slabOffset);
+                    }
                 }
+                file->GetAllocator ()->Free (header.slabsOffset);
                 TransactedFile::Object::FreeObject (file, offset);
             }
         }
@@ -434,10 +491,24 @@ namespace thekogans {
             }
         }
 
+        void TransactedFileSlabObjectDepot::AllocBlock () {
+            Object::AllocBlock ();
+            if (header.slabsOffset == 0) {
+                header.slabsOffset = file->GetAllocator ()->Alloc (
+                    header.maxSlabs * TransactedFile::OffsetTypeSize);
+                TransactedFile::BlockRange range (file, header.slabsOffset, false);
+                for (ui32 i = 0; i < header.maxSlabs; ++i) {
+                    range << header.slabs[i];
+                }
+                dirtySlabs.clear ();
+            }
+        }
+
         void TransactedFileSlabObjectDepot::GetBlockMap (
                 BlockMap &allocatedBlockMap,
                 BlockMap &referencedBlockMap) {
             TransactedFile::Object::GetBlockMap (allocatedBlockMap, referencedBlockMap);
+            RecordReference (file, header.slabsOffset, allocatedBlockMap);
             for (ui32 i = 0; i < header.maxSlabs; ++i) {
                 if (header.slabs[i] != 0) {
                     RecordReference (file, header.slabs[i], allocatedBlockMap);

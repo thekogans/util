@@ -40,6 +40,7 @@ namespace thekogans {
                 ui32 maxSlotsPerSlab{DEFAULT_MAX_SLOTS_PER_SLAB};
                 ui32 slotCount{1};
                 ui32 freeHead{0};
+                TransactedFile::OffsetType slabsOffset{0};
                 std::vector<TransactedFile::OffsetType> slabs;
 
                 Header (
@@ -49,15 +50,13 @@ namespace thekogans {
                     maxSlotsPerSlab (maxSlotsPerSlab_),
                     slabs (maxSlabs, 0) {}
 
-                inline std::size_t Size (Serializer & /*serializer*/) noexcept {
-                    return
-                        UI32_SIZE +                // magic
-                        UI32_SIZE +                // maxSlabs
-                        UI32_SIZE +                // maxSlotsPerSlab
-                        UI32_SIZE +                // slotCount
-                        UI32_SIZE +                // freeHead
-                        TransactedFile::OffsetTypeSize * maxSlabs; // slabs
-                }
+                static constexpr std::size_t SIZE =
+                    UI32_SIZE +                     // magic
+                    UI32_SIZE +                     // maxSlabs
+                    UI32_SIZE +                     // maxSlotsPerSlab
+                    UI32_SIZE +                     // slotCount
+                    UI32_SIZE +                     // freeHead
+                    TransactedFile::OffsetTypeSize; // slabsOffset
             } header;
 
             friend Serializer &operator >> (Serializer &serializer, Header &header);
@@ -85,6 +84,7 @@ namespace thekogans {
             std::atomic<ui32> slotCount{1};
             std::atomic<TransactedFile::Object::Handle> freeHead{};
             std::atomic<Slot *> *slabs{nullptr};
+            std::vector<ui32> dirtySlabs;
             std::atomic<Slot *> dirtyHead{nullptr};
             std::atomic<bool> dirty{false};
             SpinLock spinLock;
@@ -107,7 +107,7 @@ namespace thekogans {
             TransactedFileSlabObjectDepot (
                 ui32 maxSlabs = DEFAULT_MAX_SLABS,
                 ui32 maxSlotsPerSlab = DEFAULT_MAX_SLOTS_PER_SLAB) :
-                header (Align (maxSlabs), Align (maxSlotsPerSlab)),
+                header (maxSlabs, Align (maxSlotsPerSlab)),
                 maxSlots (header.maxSlabs * header.maxSlotsPerSlab),
                 slabShift (countr_zero (header.maxSlotsPerSlab)),
                 slabMask ((1u << slabShift) - 1),
@@ -125,7 +125,6 @@ namespace thekogans {
             virtual bool IsHandleValid (Object::Handle handle) override;
 
             // Serializable
-            virtual std::size_t Size (Serializer &serializer) noexcept override;
             virtual void Read (Serializer &serializer) override;
             virtual void Write (Serializer &serializer) override;
 
@@ -134,6 +133,7 @@ namespace thekogans {
                 TransactedFile *file,
                 TransactedFile::OffsetType offset);
             virtual void SetDirty () override;
+            virtual void AllocBlock () override;
             virtual void GetBlockMap (
                 BlockMap &allocatedBlockMap,
                 BlockMap &referencedBlockMap) override;

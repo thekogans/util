@@ -146,7 +146,7 @@ target_sources(thekogans_util PRIVATE
     src/TransactedFileBTree.cpp src/TransactedFileBTreeAllocator.cpp
     src/TransactedFileBTreeAllocatorBTree.cpp src/TransactedFileBTreeKeys.cpp
     src/TransactedFileBTreeRegistry.cpp src/TransactedFileHeader.cpp src/TransactedFileHeapWalker.cpp
-    src/TransactedFileObject.cpp src/TransactedFileObjectDepot.cpp src/TransactedFileObjects.cpp
+    src/TransactedFileObject.cpp src/TransactedFileSlabObjectDepot.cpp src/TransactedFileObjects.cpp
     src/TransactedFileRange.cpp src/TransactedFileRegistry.cpp src/TransactedFileTransaction.cpp
     src/TransactedFileTypeDictionary.cpp src/ValueParser.cpp src/Variant.cpp src/Vectorizer.cpp
     src/Version.cpp src/XMLUtils.cpp
