@@ -28,7 +28,6 @@ namespace thekogans {
         ///
         /// \brief
         /// Implements loading dynamic/shared libraries (*.so, *.dylib, *dll).
-
         struct _LIB_THEKOGANS_UTIL_DECL DynamicLibrary {
         private:
             /// \brief

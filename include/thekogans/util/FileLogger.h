@@ -33,7 +33,6 @@ namespace thekogans {
         /// file. If archive_ = true, the log file is rotated. Two
         /// backups are created (*.1, and *.2). Older archives will be
         /// dropped.
-
         struct _LIB_THEKOGANS_UTIL_DECL FileLogger : public Logger {
             /// \brief
             /// Declare the \see{DynamicCreatable} overrides.

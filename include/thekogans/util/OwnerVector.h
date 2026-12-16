@@ -30,7 +30,6 @@ namespace thekogans {
         ///
         /// \brief
         /// See \see{OwnerList} for the rational behind this template.
-
         template<typename T>
         struct OwnerVector : public std::vector<T *> {
             /// \brief
@@ -109,7 +108,6 @@ namespace thekogans {
         ///
         /// \brief
         /// Adds a copy ctor on top of \see{OwnerVector}.
-
         template<typename T>
         struct OwnerVectorWithCopyCtor : public OwnerVector<T> {
             /// \brief

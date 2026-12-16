@@ -40,7 +40,6 @@ namespace thekogans {
         /// ctor explicitly creates the \see{Console} \see{Singleton}. If you need to supply
         /// custom \see{Console} ctor parameters you need to call \see{Console::CreateInstance}
         /// before instantiating a \see{Console::Instance}.
-
         struct _LIB_THEKOGANS_UTIL_DECL ConsoleLogger : public Logger {
             /// \brief
             /// ConsoleLogger participates in the \see{DynamicCreatable}

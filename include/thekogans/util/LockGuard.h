@@ -43,7 +43,6 @@ namespace thekogans {
         ///
         /// This function will correctly release the mutex no mater
         /// what exit point is used.
-
         template<typename Lock>
         struct LockGuard {
         private:

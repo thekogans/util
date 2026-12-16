@@ -321,7 +321,6 @@ namespace thekogans {
         /// without first calling GlobalJobQueuePool::CreateInstance first. This
         /// is because you need to provide the min and max \see{JobQueue}s that
         /// this pool will manage.
-
         struct _LIB_THEKOGANS_UTIL_DECL GlobalJobQueuePool :
                 public JobQueuePool,
                 public Singleton<GlobalJobQueuePool> {

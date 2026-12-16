@@ -90,8 +90,8 @@ namespace thekogans {
             bool Wait ();
 
             /// \brief
-            /// Barrier is neither copy constructable, nor assignable.
-            THEKOGANS_UTIL_DISALLOW_COPY_AND_ASSIGN (Barrier)
+            /// Barrier is neither copy or move constructable, nor assignable.
+            THEKOGANS_UTIL_DISALLOW_COPY_MOVE_AND_ASSIGN (Barrier)
         };
 
     } // namespace util

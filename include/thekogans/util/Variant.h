@@ -499,7 +499,6 @@ namespace std {
     ///
     /// \brief
     /// Implementation of std::hash for thekogans::util::Variant.
-
     template <>
     struct hash<thekogans::util::Variant> {
         size_t operator () (const thekogans::util::Variant &value) const {

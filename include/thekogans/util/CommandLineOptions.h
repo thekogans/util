@@ -93,7 +93,6 @@ namespace thekogans {
         /// IMPORTANT: If an option value contains spaces, enclose the
         /// whole value in "". Also, there should be no spaces between
         /// '-', option leter, the ':' and its value.
-
         struct _LIB_THEKOGANS_UTIL_DECL CommandLineOptions {
             /// \brief
             /// dtor.

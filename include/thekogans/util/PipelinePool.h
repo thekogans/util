@@ -73,7 +73,6 @@ namespace thekogans {
         /// By passing util::Pipeline::SharedPtr in to the Job's ctor we guarantee
         /// that the \see{Pipeline} will be returned back to the pool as soon
         /// as the Job goes out of scope (as Job will be the last reference).
-
         struct _LIB_THEKOGANS_UTIL_DECL PipelinePool {
         private:
             /// \brief
@@ -336,7 +335,6 @@ namespace thekogans {
         /// without first calling GlobalPipelinePool::CreateInstance. This is
         /// because, at the very least, you need to provide the stages that will
         /// be implemented by the pipelines in this pool.
-
         struct _LIB_THEKOGANS_UTIL_DECL GlobalPipelinePool :
                 public PipelinePool,
                 public Singleton<GlobalPipelinePool> {

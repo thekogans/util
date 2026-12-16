@@ -35,7 +35,6 @@ namespace thekogans {
         /// you to specify the type that will be used to serialize/deserialize std::string length.
         /// NOTE: SerializableString is not meant to be a replacement for std::string and as such
         /// only provides ctors for std::string serialization and deserialization.
-
         struct _LIB_THEKOGANS_UTIL_DECL SerializableString : public std::string {
         private:
             /// \brief
@@ -100,7 +99,6 @@ namespace thekogans {
         ///
         /// \brief
         /// Specialization of \see{ValueParser} for SerializableString.
-
         template<>
         struct _LIB_THEKOGANS_UTIL_DECL ValueParser<SerializableString> {
         private:

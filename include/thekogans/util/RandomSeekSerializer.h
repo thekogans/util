@@ -30,7 +30,6 @@ namespace thekogans {
         /// \brief
         /// RandomSeekSerializer extends the functionality of \see{Serializer} to add
         /// random read/write pointer positioning (Tell and Seek) capabilities.
-
         struct _LIB_THEKOGANS_UTIL_DECL RandomSeekSerializer : public Serializer {
             /// \brief
             /// RandomSeekSerializer is a \see{util::DynamicCreatable} abstract base.

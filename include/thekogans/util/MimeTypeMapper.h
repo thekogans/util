@@ -40,7 +40,6 @@ namespace thekogans {
         /// gives the forward mapping, while ExtensionToMiMimeType
         /// gives the reverse. Once initialized (with a call to
         /// LoadMimeTypes), the class is thread safe.
-
         struct _LIB_THEKOGANS_UTIL_DECL MimeTypeMapper : public Singleton<MimeTypeMapper> {
             /// \brief
             /// Alias for std::list<std::string>.

@@ -146,7 +146,6 @@
     <cpp_header>$(organization)/$(project_directory)/SHA2_224_256.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/SHA2_384_512.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/SHA3.h</cpp_header>
-    <cpp_header>$(organization)/$(project_directory)/Shareable.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/SharedAllocator.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/SharedObject.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/Singleton.h</cpp_header>

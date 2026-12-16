@@ -45,7 +45,6 @@ namespace thekogans {
         ///
         /// |--- consumed ---+--- available for reading ---+--- available for writing ---|
         /// 0            readOffset                   writeOffset                     length
-
         template<std::size_t length>
         struct FixedBuffer : public Serializer {
             /// \brief

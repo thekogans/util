@@ -71,7 +71,6 @@ namespace thekogans {
         ///     return version;
         /// }
         /// \endcode
-
         struct _LIB_THEKOGANS_UTIL_DECL Version {
             /// \brief
             /// Project major version.

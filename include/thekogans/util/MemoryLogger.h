@@ -35,7 +35,6 @@ namespace thekogans {
         ///
         /// \brief
         /// A pluggable Logger instance used to store log entries in memory.
-
         struct _LIB_THEKOGANS_UTIL_DECL MemoryLogger : public Logger {
             /// \brief
             /// MemoryLogger participates in the \see{DynamicCreatable}

@@ -39,7 +39,6 @@ namespace thekogans {
         /// reduced. If you use any of the three provided ctors, you should
         /// be fine. If you manipulate numerator and/or denominator directly,
         /// it is your responsibility to call Fraction::Reduce () after.
-
         struct _LIB_THEKOGANS_UTIL_DECL Fraction {
             /// \brief
             /// Fraction numerator.

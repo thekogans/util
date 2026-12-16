@@ -52,7 +52,6 @@ namespace thekogans {
         /// The use of \see{SecureHostBuffer} will guarantee that buffer will be
         /// properly cleared when it goes out of scope and that it won't be
         /// swapped out to disc in an event of a core dump.
-
         struct _LIB_THEKOGANS_UTIL_DECL RandomSource : public Singleton<RandomSource> {
         private:
         #if defined (TOOLCHAIN_OS_Windows)

@@ -50,7 +50,6 @@ namespace thekogans {
         /// Every time a \see{Timer} fires it produces an OnTimerAlarm events.
         /// If you want to be notified you need to subscrie. Look at the code
         /// example under \see{Timer} for a canonical use case.
-
         struct _LIB_THEKOGANS_UTIL_DECL TimerEvents {
             /// \brief
             /// dtor.
@@ -128,7 +127,6 @@ namespace thekogans {
         /// Call IdleProcessor::Instance ()->StopTimer () to disarm the timer.
         ///
         /// NOTE: IdleProcessor demonstrates the canonical way of using Timer.
-
         struct _LIB_THEKOGANS_UTIL_DECL Timer : public Producer<TimerEvents> {
             /// \brief
             /// Declare \see{RefCounted} pointers.

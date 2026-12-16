@@ -39,7 +39,6 @@ namespace thekogans {
         /// \brief
         /// A RunLoopScheduler allows you to schedule \see{RunLoop::Job}s and \see{Pipeline::Job}s
         /// to be executed in the future.
-
         struct _LIB_THEKOGANS_UTIL_DECL RunLoopScheduler : public Subscriber<TimerEvents> {
         private:
             /// \brief

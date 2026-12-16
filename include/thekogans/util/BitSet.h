@@ -35,7 +35,6 @@ namespace thekogans {
         /// simple (basically an array of flags), BitSet will do the trick. It's
         /// designed to have an interface compatible with std::bitset but it's
         /// not a template. You can resize BitSet at runtime.
-
         struct _LIB_THEKOGANS_UTIL_DECL BitSet {
             /// \brief
             /// The bit set.

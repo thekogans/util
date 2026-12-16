@@ -76,7 +76,6 @@ namespace thekogans {
         ///     report error
         /// }
         /// \endcode
-
         struct _LIB_THEKOGANS_UTIL_DECL ChildProcess {
             /// \enum
             /// Specify how to hook the child's standard io.
@@ -427,7 +426,6 @@ namespace thekogans {
         /// lock file in the dtor allowing new instance of the program to run.
         /// Instantiate one of these in your main to prevent multiple instances
         /// of your program running.
-
         struct _LIB_THEKOGANS_UTIL_DECL LockFile {
             /// \brief
             /// Lock file path.

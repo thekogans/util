@@ -53,6 +53,11 @@ namespace thekogans {
         /// Forward declaration of \see{Serializer}.
         struct Serializer;
 
+    #if defined (TOOLCHAIN_COMPILER_cl)
+        #pragma warning (push)
+        #pragma warning (disable : 4275)
+    #endif // defined (TOOLCHAIN_COMPILER_cl)
+
         /// \struct Exception Exception.h thekogans/util/Exception.h
         ///
         /// \brief
@@ -62,12 +67,6 @@ namespace thekogans {
         /// specific error codes in a platform independent manner.
         /// Exception is integrated with \see{LoggerMgr} to make it
         /// easy to record, and analyze application runtime.
-
-    #if defined (TOOLCHAIN_COMPILER_cl)
-        #pragma warning (push)
-        #pragma warning (disable : 4275)
-    #endif // defined (TOOLCHAIN_COMPILER_cl)
-
         struct _LIB_THEKOGANS_UTIL_DECL Exception : public std::exception {
             /// \brief
             /// Alias for std::function<bool (const Exception & /*exception*/)>.

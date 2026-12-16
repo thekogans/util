@@ -30,7 +30,6 @@ namespace thekogans {
         /// \brief
         /// NullLogger is a noop \see{Logger}. Use it suppress logging for one or
         /// more subsystems.
-
         struct _LIB_THEKOGANS_UTIL_DECL NullLogger : public Logger {
             /// \brief
             /// NullLogger participates in the \see{DynamicCreatable}

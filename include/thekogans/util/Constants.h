@@ -852,7 +852,7 @@ namespace thekogans {
             return Width<T>::value - countl_zero (x);
         }
 
-        inline std::size_t FastIntHash  (ui64 x) noexcept {
+        inline std::size_t FastIntHash (ui64 x) noexcept {
             x += 0x9e3779b97f4a7c15ULL;
             x ^= x >> 30;
             x *= 0xbf58476d1ce4e5b9ULL;

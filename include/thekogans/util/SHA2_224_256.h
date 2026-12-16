@@ -30,7 +30,6 @@ namespace thekogans {
         ///
         /// \brief
         /// Use instances of this class to create SHA2_224_256 hashes.
-
         struct _LIB_THEKOGANS_UTIL_DECL SHA2_224_256 {
         private:
             /// \brief

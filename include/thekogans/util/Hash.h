@@ -35,7 +35,6 @@ namespace thekogans {
         ///
         /// \brief
         /// Base class used to represent an abstract hash generator.
-
         struct _LIB_THEKOGANS_UTIL_DECL Hash : public DynamicCreatable {
             /// \brief
             /// Hash is a \see{util::DynamicCreatable} abstract base.

@@ -46,7 +46,6 @@ namespace thekogans {
         /// - length == 2
         /// - [0] = [a-z]|[A-Z]
         /// - [1] = ':'
-
         struct _LIB_THEKOGANS_UTIL_DECL Path {
             /// \brief
             /// The path.

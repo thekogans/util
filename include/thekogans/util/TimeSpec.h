@@ -70,7 +70,6 @@ namespace thekogans {
         /// -----------+----------+-----------
         /// infinity   |    0     | infinity
         /// < infinity |    0     | < infinity
-
         struct _LIB_THEKOGANS_UTIL_DECL TimeSpec {
             /// \brief
             /// Seconds value.

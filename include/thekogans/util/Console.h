@@ -37,7 +37,6 @@ namespace thekogans {
         /// Console provides platform independent CTRL+BREAK handling and
         /// colored text output. On Linux and OS X it also turns on core
         /// dumping, and ignores the SIGPIPE.
-
         struct _LIB_THEKOGANS_UTIL_DECL Console : public Singleton<Console> {
         private:
             /// \brief

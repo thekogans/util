@@ -29,7 +29,6 @@ namespace thekogans {
         ///
         /// \brief
         /// See \see{OwnerList} for the rational behind this template.
-
         template<
             typename Key,
             typename T,

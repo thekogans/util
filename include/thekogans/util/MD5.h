@@ -31,7 +31,6 @@ namespace thekogans {
         ///
         /// \brief
         /// Use instances of this class to create MD5 hashes.
-
         struct _LIB_THEKOGANS_UTIL_DECL MD5 : public Hash {
             /// \brief
             /// MD5 participates in the Hash dynamic discovery and creation.

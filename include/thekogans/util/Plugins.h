@@ -48,7 +48,6 @@ namespace thekogans {
         ///   </plugin>
         ///   ...
         /// </plugins>
-
         struct _LIB_THEKOGANS_UTIL_DECL Plugins {
             /// \struct Plugins::Plugin Plugins.h thekogans/util/Plugins.h
             ///

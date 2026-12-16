@@ -37,8 +37,7 @@ namespace thekogans {
         /// SharedObject abstracts out the boilerplate CreateFileMapping and
         /// [Unm|M]apViewOfFile machinery on Windows and shm_* and m[un]map
         /// machinery on POSIX used to create or open shared memory regions.
-        /// It's used by Event, Semaphore (POSIX) and SharedAllocator. Use it
-        /// to create your own cross-process shared objects.
+        /// Use it to create your own cross-process shared objects.
         /// NOTE: Shared objects, by their nature, cannot contain pointers as
         /// they would not be valid across process boundaries. RTTI is also not
         /// available for Shared objects.

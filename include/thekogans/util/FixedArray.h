@@ -37,7 +37,6 @@ namespace thekogans {
         /// different mission. Fixed arrays are meant to be lightweight, fixed size
         /// container with some first class properties (\see{SecureFixedArray} and
         /// serialization).
-
         template<
             typename T,
             std::size_t capacity>
@@ -226,7 +225,6 @@ namespace thekogans {
         /// SecureFixedArray is a specialization of \see{FixedArray}.
         /// Adds extra protection by zeroing out the uninitilized space
         /// in the ctor and zeroing out the whole memory block in the dtor.
-
         template<
             typename T,
             std::size_t capacity>

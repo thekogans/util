@@ -46,7 +46,6 @@ namespace thekogans {
         ///     util::HRTimer::ToSeconds (
         ///         util::HRTimer::ComputeElapsedTime (start, stop));
         /// \endcode
-
         struct _LIB_THEKOGANS_UTIL_DECL HRTimer {
             /// \brief
             /// Get platform specific timer frequency.

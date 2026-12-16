@@ -38,7 +38,6 @@ namespace thekogans {
         /// write JSON formatted values. It's used by \see{Serializable} as one of it's
         /// serialization/deserialization methods. JSON::Array implements multi-line
         /// string handling by providing an appropriate ctor and ToString method.
-
         struct _LIB_THEKOGANS_UTIL_DECL JSON {
             /// \struct JSON::Value JSON.h thekogans/util/JSON.h
             ///

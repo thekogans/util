@@ -30,7 +30,6 @@ namespace thekogans {
         /// \brief
         /// OwnerList is a lifetime management template for a list of heap
         /// allocated objects. It has the same semantics as std::unique_ptr.
-
         template<typename T>
         struct OwnerList : public std::list<T *> {
             /// \brief

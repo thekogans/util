@@ -30,7 +30,6 @@ namespace thekogans {
         ///
         /// \brief
         /// Use instances of this class to create SHA3 hashes.
-
         struct _LIB_THEKOGANS_UTIL_DECL SHA3 : public Hash {
             /// \brief
             /// SHA3 participates in the Hash dynamic discovery and creation.

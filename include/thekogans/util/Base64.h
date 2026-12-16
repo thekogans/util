@@ -34,7 +34,6 @@ namespace thekogans {
         /// Base64 implements a standard base64 encoder/decoder.
         ///
         /// The API should be self explanatory.
-
         struct _LIB_THEKOGANS_UTIL_DECL Base64 {
             /// \brief
             /// Return the buffer length required to hold the result of Encode.

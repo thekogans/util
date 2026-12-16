@@ -30,7 +30,6 @@ namespace thekogans {
         /// systems in place where a real lock (mutex, spin lock...)
         /// would be used. It is designed to give optimizing compilers
         /// a chance to optimize it away at build time.
-
         struct _LIB_THEKOGANS_UTIL_DECL NullLock {
             /// \brief
             /// ctor.

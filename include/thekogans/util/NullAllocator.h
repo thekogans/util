@@ -33,7 +33,6 @@ namespace thekogans {
         /// situations where an allocator instance is required but is not
         /// used. Specifically it's very useful with \see{TenantBuffer}
         /// instances created from raw buffers.
-
         struct _LIB_THEKOGANS_UTIL_DECL NullAllocator :
                 public Allocator,
                 public RefCountedSingleton<NullAllocator> {
