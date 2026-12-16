@@ -1,13 +1,13 @@
 #include <atomic>
 #include <thread>
 #include <CppUnitXLite/CppUnitXLite.cpp>
-#include "thekogans/util/Thread2.h"
+#include "thekogans/util/Thread.h"
 
 using namespace thekogans::util;
 
-TEST (thekogans, Thread2Join) {
+TEST (thekogans, ThreadJoin) {
     std::atomic<bool> release {false};
-    Thread2 worker ([&] {
+    Thread worker ([&] {
         while (!release.load (std::memory_order_acquire)) {
             std::this_thread::yield ();
         }
@@ -18,10 +18,10 @@ TEST (thekogans, Thread2Join) {
     CHECK (worker.Join (TimeSpec::FromSeconds (2)));
 }
 
-TEST (thekogans, Thread2DetachCancelsJoin) {
+TEST (thekogans, ThreadDetachCancelsJoin) {
     std::atomic<bool> started {false};
     std::atomic<bool> release {false};
-    Thread2 worker ([&] {
+    Thread worker ([&] {
         started.store (true, std::memory_order_release);
         while (!release.load (std::memory_order_acquire)) {
             std::this_thread::yield ();
