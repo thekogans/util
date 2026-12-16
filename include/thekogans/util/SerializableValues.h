@@ -25,7 +25,6 @@
 #include "thekogans/util/Serializable.h"
 #include "thekogans/util/ToStringConvertible.h"
 #include "thekogans/util/Cloneable.h"
-#include "thekogans/util/TransactedFile.h"
 
 namespace thekogans {
     namespace util {
@@ -204,8 +203,6 @@ namespace thekogans {
 
         using StringArrayValue = ArrayValue<std::string>;
         using CloneableStringArrayValue = CloneableArrayValue<std::string>;
-        using AddressArrayValue = ArrayValue<TransactedFile::Object::Address>;
-        using CloneableAddressArrayValue = CloneableArrayValue<TransactedFile::Object::Address>;
         using GUIDArrayValue = ArrayValue<GUID>;
         using CloneableGUIDArrayValue = CloneableArrayValue<GUID>;
 

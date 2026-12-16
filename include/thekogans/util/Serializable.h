@@ -42,10 +42,7 @@ namespace thekogans {
         /// \struct Serializable Serializable.h thekogans/util/Serializable.h
         ///
         /// \brief
-        /// Subscribe to ObjectEvents to receive notifications about file
-        /// store lifetime. This is useful when you have containing objects
-        /// (objects that contain other objects). They can register for their
-        /// 'children' events and be notified when containing child offset changed.
+        /// Subscribe to SerializableEvents to receive Serializable notifications.
         struct _LIB_THEKOGANS_UTIL_DECL SerializableEvents {
             /// \brief
             /// dtor.

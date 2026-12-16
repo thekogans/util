@@ -18,7 +18,7 @@
 #include <boost/atomic/detail/config.hpp>
 #include <boost/atomic/detail/operations_lockfree.hpp>
 #include <boost/memory_order.hpp>
-#include "thekogans/util/Thread.h"
+#include "thekogans/util/Thread2.h"
 #include "thekogans/util/SpinLock.h"
 
 namespace thekogans {
@@ -28,15 +28,15 @@ namespace thekogans {
             using operations = boost::atomics::detail::operations<4u, false>;
         }
 
-        bool StorageSpinLock::IsLocked () const {
+        bool StorageSpinLock::IsLocked () const noexcept {
             return operations::load (state, boost::memory_order_relaxed) == Locked;
         }
 
-        bool StorageSpinLock::TryAcquire () {
+        bool StorageSpinLock::TryAcquire () noexcept {
             return operations::exchange (state, Locked, boost::memory_order_acquire) == Unlocked;
         }
 
-        void StorageSpinLock::Acquire () {
+        void StorageSpinLock::Acquire () noexcept {
             while (operations::load (state, boost::memory_order_relaxed) == Locked ||
                     operations::exchange (state, Locked, boost::memory_order_acquire) == Locked) {
                 // Wait for lock to become free with exponential back-off.
@@ -44,14 +44,14 @@ namespace thekogans {
                 // line invalidations and better performance.
                 // This code was adapted from the ideas found here:
                 // https://geidav.wordpress.com/tag/exponential-back-off/
-                Thread::Backoff backoff (maxPauseBeforeYield);
+                Thread2::Backoff backoff (maxPauseBeforeYield);
                 while (operations::load (state, boost::memory_order_relaxed) == Locked) {
                     backoff.Pause ();
                 }
             }
         }
 
-        void StorageSpinLock::Release () {
+        void StorageSpinLock::Release () noexcept {
             operations::store (state, Unlocked, boost::memory_order_release);
         }
 

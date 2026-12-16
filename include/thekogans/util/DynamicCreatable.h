@@ -305,7 +305,7 @@ namespace thekogans {
                         return it->first;\
                     }\
                 }\
-                return HashedString::Empty;\
+                return thekogans::util::HashedString::Empty;\
             }
 
         /// \def THEKOGANS_UTIL_IMPLEMENT_DYNAMIC_CREATABLE_BASE_GET_TYPE_FACTORY(_T)
@@ -317,7 +317,7 @@ namespace thekogans {
                     const thekogans::util::HashedString &type) noexcept {\
                 thekogans::util::DynamicCreatable::TypeMapType::const_iterator it =\
                     GetTypes ().find (type);\
-                if (it != GetTypes ().end ()) {\
+                if (THEKOGANS_UTIL_LIKELY (it != GetTypes ().end ())) {\
                     return it->second;\
                 }\
                 return thekogans::util::DynamicCreatable::FactoryType ();\
@@ -331,7 +331,7 @@ namespace thekogans {
                     thekogans::util::DynamicCreatable::ParametersType parameters) {\
                 thekogans::util::DynamicCreatable::TypeMapType::const_iterator it =\
                     GetTypes ().find (type);\
-                if (it != GetTypes ().end ()) {\
+                if (THEKOGANS_UTIL_LIKELY (it != GetTypes ().end ())) {\
                     return it->second (parameters);\
                 }\
                 return nullptr;\

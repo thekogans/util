@@ -34,23 +34,23 @@ namespace thekogans {
         struct _LIB_THEKOGANS_UTIL_DECL StorageSpinRWLock {
             /// \brief
             /// Flag indicating the presence of a writer.
-            static const ui32 WRITER = 1;
+            static constexpr ui32 WRITER = 1;
             /// \brief
             /// Flag indicating that a writer is waiting
             /// for the readers to exit.
-            static const ui32 WRITER_PENDING = 2;
+            static constexpr ui32 WRITER_PENDING = 2;
             /// \brief
             /// All other bits are used to keep count of readers.
-            static const ui32 READERS = ~(WRITER | WRITER_PENDING);
+            static constexpr ui32 READERS = ~(WRITER | WRITER_PENDING);
             /// \brief
             /// Test if a single reader has the lock.
-            static const ui32 ONE_READER = 4;
+            static constexpr ui32 ONE_READER = 4;
             /// \brief
             /// Mask to test if the lock is busy with readers or writer.
-            static const ui32 BUSY = WRITER | READERS;
+            static constexpr ui32 BUSY = WRITER | READERS;
             /// \brief
             /// Default max pause iterations before giving up the time slice.
-            static const ui32 DEFAULT_MAX_PAUSE_BEFORE_YIELD = 16;
+            static constexpr ui32 DEFAULT_MAX_PAUSE_BEFORE_YIELD = 16;
 
         private:
             /// \brief
@@ -67,7 +67,7 @@ namespace thekogans {
             /// \param[in] maxPauseBeforeYield_ \see{Thread::Backoff} parameter.
             StorageSpinRWLock (
                     ui32 &state_,
-                    ui32 maxPauseBeforeYield_ = DEFAULT_MAX_PAUSE_BEFORE_YIELD) :
+                    ui32 maxPauseBeforeYield_ = DEFAULT_MAX_PAUSE_BEFORE_YIELD) noexcept :
                     state (state_),
                     maxPauseBeforeYield (maxPauseBeforeYield_) {
                 state = 0;
@@ -77,19 +77,19 @@ namespace thekogans {
             /// Try to acquire the lock.
             /// \param[in] read true = acqure for reading, acquire for writing.
             /// \return true = acquierd, false = failed to acquire.
-            bool TryAcquire (bool read);
+            bool TryAcquire (bool read) noexcept;
             /// \brief
             /// Acquire the lock.
             /// \param[in] read true = acqure for reading, acquire for writing.
-            void Acquire (bool read);
+            void Acquire (bool read) noexcept;
             /// \brief
             /// Release the lock.
             /// \param[in] read true = release for reading, release for writing.
-            void Release (bool read);
+            void Release (bool read) noexcept;
 
             /// \brief
-            /// SpinRWLock is neither copy constructable, nor assignable.
-            THEKOGANS_UTIL_DISALLOW_COPY_AND_ASSIGN (StorageSpinRWLock)
+            /// SpinRWLock is neither copy or move constructable, nor assignable.
+            THEKOGANS_UTIL_DISALLOW_COPY_MOVE_AND_ASSIGN (StorageSpinRWLock)
         };
 
         /// \struct SpinRWLock SpinRWLock.h thekogans/util/SpinRWLock.h
@@ -108,32 +108,32 @@ namespace thekogans {
             /// \brief
             /// ctor. Initialize to unlocked.
             /// \param[in] maxPauseBeforeYield \see{Thread::Backoff} parameter.
-            SpinRWLock (ui32 maxPauseBeforeYield = DEFAULT_MAX_PAUSE_BEFORE_YIELD) :
+            SpinRWLock (ui32 maxPauseBeforeYield = DEFAULT_MAX_PAUSE_BEFORE_YIELD) noexcept :
                 StorageSpinRWLock (state, maxPauseBeforeYield) {}
 
             /// \brief
             /// Try to acquire the lock.
             /// \param[in] read true = acqure for reading, acquire for writing.
             /// \return true = acquierd, false = failed to acquire.
-            inline bool TryAcquire (bool read) {
+            inline bool TryAcquire (bool read) noexcept {
                 return StorageSpinRWLock::TryAcquire (read);
             }
             /// \brief
             /// Acquire the lock.
             /// \param[in] read true = acqure for reading, acquire for writing.
-            inline void Acquire (bool read) {
+            inline void Acquire (bool read) noexcept {
                 StorageSpinRWLock::Acquire (read);
             }
             /// \brief
             /// Release the lock.
             /// \param[in] read true = release for reading, release for writing.
-            inline void Release (bool read) {
+            inline void Release (bool read) noexcept {
                 StorageSpinRWLock::Release (read);
             }
 
             /// \brief
-            /// SpinRWLock is neither copy constructable, nor assignable.
-            THEKOGANS_UTIL_DISALLOW_COPY_AND_ASSIGN (SpinRWLock)
+            /// SpinRWLock is neither copy or move constructable, nor assignable.
+            THEKOGANS_UTIL_DISALLOW_COPY_MOVE_AND_ASSIGN (SpinRWLock)
         };
 
     } // namespace util

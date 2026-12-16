@@ -18,7 +18,7 @@
 #include <boost/atomic/detail/config.hpp>
 #include <boost/atomic/detail/operations_lockfree.hpp>
 #include <boost/memory_order.hpp>
-#include "thekogans/util/Thread.h"
+#include "thekogans/util/Thread2.h"
 #include "thekogans/util/SpinRWLock.h"
 
 namespace thekogans {
@@ -31,7 +31,7 @@ namespace thekogans {
         // This algorithm comes straight out of Intel TBB. I
         // re-implemented it using boost atomic primitives.
 
-        bool StorageSpinRWLock::TryAcquire (bool read) {
+        bool StorageSpinRWLock::TryAcquire (bool read) noexcept {
             ui32 currState = operations::load (state, boost::memory_order_seq_cst);
             if (read) {
                 while (!(currState & (WRITER | WRITER_PENDING))) {
@@ -62,9 +62,9 @@ namespace thekogans {
             return false;
         }
 
-        void StorageSpinRWLock::Acquire (bool read) {
+        void StorageSpinRWLock::Acquire (bool read) noexcept {
             if (read) {
-                for (Thread::Backoff backoff (maxPauseBeforeYield);; backoff.Pause ()) {
+                for (Thread2::Backoff backoff (maxPauseBeforeYield);; backoff.Pause ()) {
                     ui32 currState = operations::load (state, boost::memory_order_seq_cst);
                     if (!(currState & (WRITER | WRITER_PENDING))) {
                         ui32 newState = operations::fetch_add (state, ONE_READER, boost::memory_order_seq_cst);
@@ -76,7 +76,7 @@ namespace thekogans {
                 }
             }
             else {
-                for (Thread::Backoff backoff (maxPauseBeforeYield);; backoff.Pause ()) {
+                for (Thread2::Backoff backoff (maxPauseBeforeYield);; backoff.Pause ()) {
                     ui32 currState = operations::load (state, boost::memory_order_seq_cst);
                     if (!(currState & BUSY)) {
                         if (operations::compare_exchange_strong (
@@ -96,7 +96,7 @@ namespace thekogans {
             }
         }
 
-        void StorageSpinRWLock::Release (bool read) {
+        void StorageSpinRWLock::Release (bool read) noexcept {
             if (read) {
                 THEKOGANS_UTIL_ASSERT (state & READERS,
                     "Invalid state of a SpinRWLock: no readers.");

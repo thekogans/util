@@ -37,13 +37,13 @@ namespace thekogans {
             // SpinLock state type.
             /// \brief
             /// Unlocked.
-            static const ui32 Unlocked = 0;
+            static constexpr ui32 Unlocked = 0;
             /// \brief
             /// Locked.
-            static const ui32 Locked = 1;
+            static constexpr ui32 Locked = 1;
             /// \brief
             /// Default max pause iterations before giving up the time slice.
-            static const ui32 DEFAULT_MAX_PAUSE_BEFORE_YIELD = 16;
+            static constexpr ui32 DEFAULT_MAX_PAUSE_BEFORE_YIELD = 16;
 
         private:
             /// \brief
@@ -60,7 +60,7 @@ namespace thekogans {
             /// \param[in] maxPauseBeforeYield_ \see{Thread::Backoff} parameter.
             StorageSpinLock (
                     ui32 &state_,
-                    ui32 maxPauseBeforeYield_ = DEFAULT_MAX_PAUSE_BEFORE_YIELD) :
+                    ui32 maxPauseBeforeYield_ = DEFAULT_MAX_PAUSE_BEFORE_YIELD) noexcept :
                     state (state_),
                     maxPauseBeforeYield (maxPauseBeforeYield_) {
                 state = Unlocked;
@@ -69,24 +69,24 @@ namespace thekogans {
             /// \brief
             /// Return true if locked.
             /// \return true if locked.
-            bool IsLocked () const;
+            bool IsLocked () const noexcept;
 
             /// \brief
             /// Try to acquire the lock.
             /// \return true = acquired, false = failed to acquire
-            bool TryAcquire ();
+            bool TryAcquire () noexcept;
 
             /// \brief
             /// Acquire the lock.
-            void Acquire ();
+            void Acquire () noexcept;
 
             /// \brief
             /// Release the lock.
-            void Release ();
+            void Release () noexcept;
 
             /// \brief
-            /// SpinLock is neither copy constructable, nor assignable.
-            THEKOGANS_UTIL_DISALLOW_COPY_AND_ASSIGN (StorageSpinLock)
+            /// SpinLock is neither copy or move constructable, nor assignable.
+            THEKOGANS_UTIL_DISALLOW_COPY_MOVE_AND_ASSIGN (StorageSpinLock)
         };
 
         /// \struct SpinLock SpinLock.h thekogans/util/SpinLock.h
@@ -107,38 +107,38 @@ namespace thekogans {
             /// \brief
             /// Default ctor. Initialize to unlocked.
             /// \param[in] maxPauseBeforeYield \see{Thread::Backoff} parameter.
-            SpinLock (ui32 maxPauseBeforeYield = DEFAULT_MAX_PAUSE_BEFORE_YIELD) :
+            SpinLock (ui32 maxPauseBeforeYield = DEFAULT_MAX_PAUSE_BEFORE_YIELD) noexcept :
                 StorageSpinLock (state, maxPauseBeforeYield) {}
 
             /// \brief
             /// Return true if locked.
             /// \return true if locked.
-            inline bool IsLocked () const {
+            inline bool IsLocked () const noexcept {
                 return StorageSpinLock::IsLocked ();
             }
 
             /// \brief
             /// Try to acquire the lock.
             /// \return true = acquired, false = failed to acquire
-            inline bool TryAcquire () {
+            inline bool TryAcquire () noexcept {
                 return StorageSpinLock::TryAcquire ();
             }
 
             /// \brief
             /// Acquire the lock.
-            inline void Acquire () {
+            inline void Acquire () noexcept {
                 StorageSpinLock::Acquire ();
             }
 
             /// \brief
             /// Release the lock.
-            inline void Release () {
+            inline void Release () noexcept {
                 StorageSpinLock::Release ();
             }
 
             /// \brief
-            /// SpinLock is neither copy constructable, nor assignable.
-            THEKOGANS_UTIL_DISALLOW_COPY_AND_ASSIGN (SpinLock)
+            /// SpinLock is neither copy or move constructable, nor assignable.
+            THEKOGANS_UTIL_DISALLOW_COPY_MOVE_AND_ASSIGN (SpinLock)
         };
 
     } // namespace util
