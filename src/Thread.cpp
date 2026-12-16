@@ -24,39 +24,330 @@
 #endif // defined (TOOLCHAIN_OS_OSX)
 #endif // defined (TOOLCHAIN_OS_Linux) || defined (TOOLCHAIN_OS_OSX)
 #include <cassert>
-#include "thekogans/util/Types.h"
 #include "thekogans/util/Thread.h"
 #include "thekogans/util/Exception.h"
-#include "thekogans/util/LoggerMgr.h"
-#include "thekogans/util/TimeSpec.h"
 #include "thekogans/util/CPU.h"
-#if defined (TOOLCHAIN_OS_Linux) || defined (TOOLCHAIN_OS_OSX)
-    #include "thekogans/util/LockGuard.h"
-#if defined (TOOLCHAIN_OS_OSX)
-    #include "thekogans/util/Mutex.h"
-    #include "thekogans/util/Condition.h"
-#endif // defined (TOOLCHAIN_OS_OSX)
-#endif // defined (TOOLCHAIN_OS_Linux) || defined (TOOLCHAIN_OS_OSX)
+#include "thekogans/util/LockGuard.h"
+#include "thekogans/util/TimeSpec.h"
 
 namespace thekogans {
     namespace util {
 
-    #if !defined (TOOLCHAIN_OS_Windows)
-        SpinLock Thread::spinLock;
-    #endif // !defined (TOOLCHAIN_OS_Windows)
-        Thread::ExitFuncList Thread::exitFuncList;
-        THEKOGANS_UTIL_THREAD_HANDLE Thread::mainThread = Thread::GetCurrThreadHandle ();
-
-        Thread::~Thread () {
+        void Thread::Impl::Create () {
+            LockGuard<Mutex> guard (mutex);
+            AddRef ();
+            joinable = true;
+            finished = false;
         #if defined (TOOLCHAIN_OS_Windows)
-            if (thread != THEKOGANS_UTIL_INVALID_HANDLE_VALUE) {
-                CloseHandle (thread);
-            }
+            thread = CreateThread (0, 0, ThreadProc, this, 0, 0);
+            if (thread == THEKOGANS_UTIL_INVALID_HANDLE_VALUE) {
+                THEKOGANS_UTIL_ERROR_CODE errorCode = THEKOGANS_UTIL_OS_ERROR_CODE;
         #else // defined (TOOLCHAIN_OS_Windows)
-            if (joinable && !joined && exited) {
-                Wait (TimeSpec::Zero);
+            THEKOGANS_UTIL_ERROR_CODE errorCode =
+                pthread_create (&thread, 0, ThreadProc, this);
+            if (errorCode != 0) {
+        #endif // defined (TOOLCHAIN_OS_Windows)
+                Release ();
+                joinable = false;
+                finished = true;
+                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
+            }
+        }
+
+        void Thread::Impl::SetName (const std::string &name) {
+            LockGuard<Mutex> guard (mutex);
+            if (joinable) {
+            #if defined (TOOLCHAIN_OS_Windows)
+                // This code came from: https://msdn.microsoft.com/en-us/library/xcb2z8hs.aspx
+                const DWORD MS_VC_EXCEPTION = 0x406D1388;
+            #pragma pack (push, 8)
+                struct THREADNAME_INFO {
+                    DWORD dwType; // Must be 0x1000.
+                    LPCSTR szName; // Pointer to name (in user addr space).
+                    DWORD dwThreadID; // Thread ID (-1 = caller thread).
+                    DWORD dwFlags; // Reserved for future use, must be zero.
+
+                    THREADNAME_INFO (
+                        const std::string &name,
+                        THEKOGANS_UTIL_THREAD_HANDLE thread) :
+                        dwType (0x1000),
+                        szName (name.c_str ()),
+                        dwThreadID (::GetThreadId (impl->thread)),
+                        dwFlags (0) {}
+                } info (name, thread);
+            #pragma pack (pop)
+            #pragma warning (push)
+            #pragma warning (disable: 6320 6322)
+                __try {
+                    RaiseException (
+                        MS_VC_EXCEPTION,
+                        0,
+                        sizeof (info) / sizeof (ULONG_PTR),
+                        (ULONG_PTR *)&info);
+                }
+                __except (EXCEPTION_EXECUTE_HANDLER) {
+                }
+            #pragma warning (pop)
+            #elif defined (TOOLCHAIN_OS_OSX)
+                pthread_setname_np (name.c_str ());
+            #else // defined (TOOLCHAIN_OS_OSX)
+                const std::size_t LINUX_MAX_THREAD_NAME = 15;
+                char name_[LINUX_MAX_THREAD_NAME + 1];
+                std::size_t length =
+                    std::min (name.size (), LINUX_MAX_THREAD_NAME);
+                strncpy (name_, name.c_str (), length);
+                name_[length] = '\0';
+                pthread_setname_np (thread, name_);
+            #endif // defined (TOOLCHAIN_OS_Windows)
+            }
+        }
+
+        void Thread::Impl::SetPriority (i32 priority) {
+            LockGuard<Mutex> guard (mutex);
+            if (joinable) {
+            #if defined (TOOLCHAIN_OS_Windows)
+                if (!::SetThreadPriority (thread, priority)) {
+                    THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
+                        THEKOGANS_UTIL_OS_ERROR_CODE);
+                }
+            #else // defined (TOOLCHAIN_OS_Windows)
+                if (priority >= THEKOGANS_UTIL_IDLE_THREAD_PRIORITY &&
+                        priority <= THEKOGANS_UTIL_REAL_TIME_THREAD_PRIORITY) {
+                    int policy;
+                    sched_param param;
+                    THEKOGANS_UTIL_ERROR_CODE errorCode =
+                        pthread_getschedparam (thread, &policy, &param);
+                    if (errorCode != 0) {
+                        THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
+                    }
+                    // Our priorities come from a virtual range:
+                    // (THEKOGANS_UTIL_IDLE_THREAD_PRIORITY <= priority <= THEKOGANS_UTIL_REAL_TIME_THREAD_PRIORITY).
+                    // We need to map them to the range supported
+                    // by the particular scheduler policy.
+                    int minPriority = sched_get_priority_min (policy);
+                    int maxPriority = sched_get_priority_max (policy);
+                    f32 scale = ((f32)maxPriority - (f32)minPriority) /
+                        ((f32)THEKOGANS_UTIL_REAL_TIME_THREAD_PRIORITY - (f32)THEKOGANS_UTIL_IDLE_THREAD_PRIORITY);
+                    param.sched_priority = minPriority + scale * priority;
+                    errorCode = pthread_setschedparam (thread, policy, &param);
+                    if (errorCode != 0) {
+                        THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
+                    }
+                }
+                else {
+                    THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
+                        "Priority %d is out of range (%d, %d).",
+                        priority,
+                        THEKOGANS_UTIL_IDLE_THREAD_PRIORITY,
+                        THEKOGANS_UTIL_REAL_TIME_THREAD_PRIORITY);
+                }
+            #endif // defined (TOOLCHAIN_OS_Windows)
+            }
+        }
+
+        void Thread::Impl::SetAffinity (ui32 affinity) {
+            LockGuard<Mutex> guard (mutex);
+            if (joinable) {
+            #if defined (TOOLCHAIN_OS_Windows)
+                DWORD affinityMask = 1 << affinity;
+                if (SetThreadAffinityMask (thread, affinityMask) == 0) {
+                    THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
+                        THEKOGANS_UTIL_OS_ERROR_CODE);
+                }
+            #elif defined (TOOLCHAIN_OS_Linux)
+                if (affinity < CPU_SETSIZE) {
+                    cpu_set_t allowedMask;
+                    CPU_ZERO (&allowedMask);
+                    if (sched_getaffinity (0, sizeof (cpu_set_t), &allowedMask) == 0 &&
+                            CPU_ISSET (affinity, &allowedMask)) {
+                        cpu_set_t affinityMask;
+                        CPU_ZERO (&affinityMask);
+                        CPU_SET (affinity, &affinityMask);
+                        THEKOGANS_UTIL_ERROR_CODE errorCode =
+                            pthread_setaffinity_np (thread, sizeof (affinityMask), &affinityMask);
+                        if (errorCode != 0) {
+                            THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
+                        }
+                    }
+                }
+            #elif defined (TOOLCHAIN_OS_OSX)
+                thread_affinity_policy_data_t policy;
+                policy.affinity_tag = affinity;
+                kern_return_t result = thread_policy_set (
+                    pthread_mach_thread_np (thread),
+                    THREAD_AFFINITY_POLICY,
+                    reinterpret_cast<thread_policy_t> (&policy),
+                    THREAD_AFFINITY_POLICY_COUNT);
+                if (result != KERN_SUCCESS && result != KERN_NOT_SUPPORTED) {
+                    THEKOGANS_UTIL_THROW_MACH_ERROR_CODE_EXCEPTION (result);
+                }
+            #endif // defined (TOOLCHAIN_OS_Windows)
+            }
+        }
+
+        void Thread::Impl::Detach () {
+            LockGuard<Mutex> guard (mutex);
+            if (joinable) {
+            #if defined (TOOLCHAIN_OS_Windows)
+                if (thread == THEKOGANS_UTIL_INVALID_HANDLE_VALUE) {
+                    THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (ERROR_INVALID_HANDLE);
+                }
+                if (!CloseHandle (thread)) {
+                    THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
+                        THEKOGANS_UTIL_OS_ERROR_CODE);
+                }
+                thread = THEKOGANS_UTIL_INVALID_HANDLE_VALUE;
+            #else // defined (TOOLCHAIN_OS_Windows)
+                THEKOGANS_UTIL_ERROR_CODE errorCode = pthread_detach (thread);
+                if (errorCode != 0) {
+                    THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
+                }
+            #endif // defined (TOOLCHAIN_OS_Windows)
+                joinable = false;
+                exitCondition.SignalAll ();
+            }
+        }
+
+        bool Thread::Impl::Join (const TimeSpec &timeSpec) {
+            LockGuard<Mutex> guard (mutex);
+            if (!joinable) {
+                return false;
+            }
+            TimeSpec deadline;
+            if (timeSpec != TimeSpec::Infinite) {
+                deadline = GetMonotonicTime () + timeSpec;
+            }
+            while (joinable && !finished) {
+                if (timeSpec == TimeSpec::Infinite) {
+                    exitCondition.Wait (mutex);
+                }
+                else {
+                    TimeSpec now = GetMonotonicTime ();
+                    if (now >= deadline) {
+                        return false;
+                    }
+                    if (!exitCondition.Wait (mutex, deadline - now) && joinable && !finished) {
+                        return false;
+                    }
+                }
+            }
+            if (!joinable) {
+                return false;
+            }
+        #if defined (TOOLCHAIN_OS_Windows)
+            if (thread == THEKOGANS_UTIL_INVALID_HANDLE_VALUE) {
+                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (ERROR_INVALID_HANDLE);
+            }
+            THEKOGANS_UTIL_THREAD_HANDLE waitThread = THEKOGANS_UTIL_INVALID_HANDLE_VALUE;
+            if (!DuplicateHandle (
+                    GetCurrentProcess (),
+                    thread,
+                    GetCurrentProcess (),
+                    &waitThread,
+                    0,
+                    FALSE,
+                    DUPLICATE_SAME_ACCESS)) {
+                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
+                    THEKOGANS_UTIL_OS_ERROR_CODE);
+            }
+            DWORD timeout = INFINITE;
+            if (timeSpec != TimeSpec::Infinite) {
+                TimeSpec now = GetMonotonicTime ();
+                timeout = now >= deadline ? 0 : (DWORD)(deadline - now).ToMilliseconds ();
+            }
+            mutex.Release ();
+            DWORD result = WaitForSingleObject (waitThread, timeout);
+            DWORD waitError = result == WAIT_FAILED ? THEKOGANS_UTIL_OS_ERROR_CODE : 0;
+            DWORD closeError = !CloseHandle (waitThread) ? THEKOGANS_UTIL_OS_ERROR_CODE : 0;
+            mutex.Acquire ();
+            if (waitError != 0) {
+                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (waitError);
+            }
+            if (closeError != 0) {
+                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (closeError);
+            }
+            if (result == WAIT_TIMEOUT || !joinable) {
+                return false;
+            }
+            if (result != WAIT_OBJECT_0 || !CloseHandle (thread)) {
+                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
+                    THEKOGANS_UTIL_OS_ERROR_CODE);
+            }
+            thread = THEKOGANS_UTIL_INVALID_HANDLE_VALUE;
+        #else // defined (TOOLCHAIN_OS_Windows)
+            THEKOGANS_UTIL_ERROR_CODE errorCode = pthread_join (thread, 0);
+            if (errorCode != 0) {
+                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
             }
         #endif // defined (TOOLCHAIN_OS_Windows)
+            joinable = false;
+            exitCondition.SignalAll ();
+            return true;
+        }
+
+    #if defined (TOOLCHAIN_OS_Windows)
+        DWORD WINAPI Thread::Impl::ThreadProc (LPVOID data) {
+    #else // defined (TOOLCHAIN_OS_Windows)
+        void *Thread::Impl::ThreadProc (void *data) {
+    #endif // defined (TOOLCHAIN_OS_Windows)
+            assert (data != nullptr);
+            {
+                Thread::Impl::SharedPtr impl (static_cast<Thread::Impl *> (data), false);
+                impl->callable ();
+            #if defined (TOOLCHAIN_OS_Windows)
+                Thread::AtExit (GetCurrentThread ());
+            #else // defined (TOOLCHAIN_OS_Windows)
+                Thread::AtExit (impl->thread);
+            #endif // defined (TOOLCHAIN_OS_Windows)
+                {
+                    LockGuard<Mutex> guard (impl->mutex);
+                    impl->finished = true;
+                    impl->exitCondition.SignalAll ();
+                }
+            }
+            return 0;
+        }
+
+        Thread::ExitFuncList Thread::exitFuncList;
+
+        Thread &Thread::operator = (Thread &&other) noexcept {
+            if (this != &other) {
+                impl = std::move (other.impl);
+            }
+            return *this;
+        }
+
+        void Thread::SetName (const std::string &name) {
+            THEKOGANS_UTIL_ASSERT (impl != nullptr, "Calling Thread::SetName on a moved object.");
+            if (impl != nullptr) {
+                impl->SetName (name);
+            }
+        }
+
+        void Thread::SetPriority (i32 priority) {
+            THEKOGANS_UTIL_ASSERT (impl != nullptr, "Calling Thread::SetPriority on a moved object.");
+            if (impl != nullptr) {
+                impl->SetPriority (priority);
+            }
+        }
+
+        void Thread::SetAffinity (ui32 affinity) {
+            THEKOGANS_UTIL_ASSERT (impl != nullptr, "Calling Thread::SetAffinity on a moved object.");
+            if (impl != nullptr) {
+                impl->SetAffinity (affinity);
+            }
+        }
+
+        void Thread::Detach () {
+            THEKOGANS_UTIL_ASSERT (impl != nullptr, "Calling Thread::Detach on a moved object.");
+            if (impl != nullptr) {
+                impl->Detach ();
+            }
+        }
+
+        bool Thread::Join (const TimeSpec &timeSpec) {
+            THEKOGANS_UTIL_ASSERT (impl != nullptr, "Calling Thread::Join on a moved object.");
+            return impl != nullptr && impl->Join (timeSpec);
         }
 
         void Thread::AddExitFunc (ExitFunc exitFunc) {
@@ -69,7 +360,7 @@ namespace thekogans {
             }
         }
 
-        i32 Thread::GetPolicy () {
+        i32 Thread::GetSchedulerPolicy () {
         #if defined (TOOLCHAIN_OS_Windows)
             return 0;
         #elif defined (TOOLCHAIN_OS_Linux)
@@ -123,263 +414,6 @@ namespace thekogans {
                 stringToi32 (priority.c_str ());
         }
 
-        void Thread::Create (
-                i32 priority,
-                ui32 affinity) {
-        #if defined (TOOLCHAIN_OS_Windows)
-            if (thread != THEKOGANS_UTIL_INVALID_HANDLE_VALUE) {
-                if (!CloseHandle (thread)) {
-                    THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
-                        THEKOGANS_UTIL_OS_ERROR_CODE);
-                }
-            }
-            thread = CreateThread (0, 0, ThreadProc, this, 0, 0);
-            if (thread != THEKOGANS_UTIL_INVALID_HANDLE_VALUE) {
-                id = ::GetThreadId (thread);
-            }
-            else {
-                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
-                    THEKOGANS_UTIL_OS_ERROR_CODE);
-            }
-        #else // defined (TOOLCHAIN_OS_Windows)
-            // If we're recycling threads and Wait was not
-            // called on the old thread, reap it here.
-            if (joinable && !joined && exited) {
-                Wait (TimeSpec::Zero);
-            }
-            {
-                // Signals and threads are like oil and water.
-                // They just don't mix. Block all signals in
-                // threads. If you want to handle signals, do
-                // so in the main thread.
-                struct BlockSignals {
-                    LockGuard<SpinLock> guard;
-                    sigset_t oldset;
-                    explicit BlockSignals (SpinLock &spinLock) :
-                            guard (spinLock) {
-                        sigset_t set;
-                        sigfillset (&set);
-                        THEKOGANS_UTIL_ERROR_CODE errorCode =
-                            pthread_sigmask (SIG_SETMASK, &set, &oldset);
-                        if (errorCode != 0) {
-                            THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
-                        }
-                    }
-                    ~BlockSignals () {
-                        pthread_sigmask (SIG_SETMASK, &oldset, 0);
-                    }
-                } volatile blockSignals (spinLock);
-                if (!joinable) {
-                    struct Attribute {
-                        pthread_attr_t attribute;
-                        Attribute () {
-                            THEKOGANS_UTIL_ERROR_CODE errorCode = pthread_attr_init (&attribute);
-                            if (errorCode != 0) {
-                                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
-                            }
-                        }
-                        ~Attribute () {
-                            pthread_attr_destroy (&attribute);
-                        }
-                    } attribute;
-                    THEKOGANS_UTIL_ERROR_CODE errorCode =
-                        pthread_attr_setdetachstate (
-                            &attribute.attribute,
-                            PTHREAD_CREATE_DETACHED);
-                    if (errorCode == 0) {
-                        errorCode = pthread_create (&thread, &attribute.attribute, ThreadProc, this);
-                        if (errorCode != 0) {
-                            THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
-                        }
-                    }
-                    else {
-                        THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
-                    }
-                }
-                else {
-                    THEKOGANS_UTIL_ERROR_CODE errorCode =
-                        pthread_create (&thread, 0, ThreadProc, this);
-                    if (errorCode != 0) {
-                        THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
-                    }
-                }
-            }
-        #endif // defined (TOOLCHAIN_OS_Windows)
-            SetThreadPriority (thread, priority);
-            if (affinity != THEKOGANS_UTIL_MAX_THREAD_AFFINITY) {
-                SetThreadAffinity (thread, affinity);
-            }
-        }
-
-    #if defined (TOOLCHAIN_OS_OSX)
-        namespace {
-            struct Waiter : public Thread {
-                pthread_t threadToJoin;
-                void **result;
-                Mutex mutex;
-                Condition condition;
-
-                Waiter (pthread_t threadToJoin_,
-                        void **result_) :
-                        threadToJoin (threadToJoin_),
-                        result (result_) {
-                    mutex.Acquire ();
-                }
-                ~Waiter () {
-                    mutex.Release ();
-                }
-
-                inline bool IsExited () const {
-                    return exited;
-                }
-
-                inline void Cancel () {
-                    pthread_cancel (thread);
-                }
-
-                // Thread
-                virtual void Run () noexcept {
-                    pthread_join (threadToJoin, result);
-                    {
-                        LockGuard<Mutex> guard (mutex);
-                        condition.Signal ();
-                    }
-                }
-            };
-
-            int pthread_timedjoin_np (
-                    pthread_t thread,
-                    void **result,
-                    const timespec *timeSpec) {
-                if (timeSpec != nullptr) {
-                    Waiter waiter (thread, result);
-                    waiter.Create (THEKOGANS_UTIL_NORMAL_THREAD_PRIORITY);
-                    if (!waiter.condition.Wait (waiter.mutex, TimeSpec (*timeSpec))) {
-                        waiter.Cancel ();
-                    }
-                    waiter.Wait ();
-                    return waiter.IsExited () ? 0 : ETIMEDOUT;
-                }
-                else {
-                    THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
-                        THEKOGANS_UTIL_OS_ERROR_CODE_EINVAL);
-                }
-            }
-        }
-    #endif // defined (TOOLCHAIN_OS_OSX)
-
-        bool Thread::Wait (const TimeSpec &timeSpec) {
-        #if defined (TOOLCHAIN_OS_Windows)
-            DWORD result = WaitForSingleObject (thread, (DWORD)timeSpec.ToMilliseconds ());
-            if (result != WAIT_OBJECT_0) {
-                if (result == WAIT_TIMEOUT || result == WAIT_ABANDONED) {
-                    return false;
-                }
-                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
-                    THEKOGANS_UTIL_OS_ERROR_CODE);
-            }
-            return true;
-        #else // defined (TOOLCHAIN_OS_Windows)
-            if (joinable && !joined) {
-                joined = true;
-                if (timeSpec == TimeSpec::Infinite) {
-                    THEKOGANS_UTIL_ERROR_CODE errorCode =
-                        pthread_join (thread, 0);
-                    if (errorCode != 0) {
-                        THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
-                    }
-                }
-                else {
-                    timespec absolute = (GetMonotonicTime () + timeSpec).Totimespec ();
-                    THEKOGANS_UTIL_ERROR_CODE errorCode =
-                        pthread_timedjoin_np (thread, 0, &absolute);
-                    if (errorCode != 0) {
-                        if (errorCode == ETIMEDOUT) {
-                            return false;
-                        }
-                        THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
-                    }
-                }
-                return true;
-            }
-            return false;
-        #endif // defined (TOOLCHAIN_OS_Windows)
-        }
-
-        void Thread::SetThreadPriority (
-                THEKOGANS_UTIL_THREAD_HANDLE thread,
-                i32 priority) {
-        #if defined (TOOLCHAIN_OS_Windows)
-            if (!::SetThreadPriority (thread, priority)) {
-                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
-                    THEKOGANS_UTIL_OS_ERROR_CODE);
-            }
-        #else // defined (TOOLCHAIN_OS_Windows)
-            if (priority >= THEKOGANS_UTIL_IDLE_THREAD_PRIORITY &&
-                    priority <= THEKOGANS_UTIL_REAL_TIME_THREAD_PRIORITY) {
-                int policy;
-                sched_param param;
-                THEKOGANS_UTIL_ERROR_CODE errorCode =
-                    pthread_getschedparam (thread, &policy, &param);
-                if (errorCode != 0) {
-                    THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
-                }
-                // Our priorities come from a virtual range:
-                // (THEKOGANS_UTIL_IDLE_THREAD_PRIORITY <= priority <= THEKOGANS_UTIL_REAL_TIME_THREAD_PRIORITY).
-                // We need to map them to the range supported
-                // by the particular scheduler policy.
-                int minPriority = sched_get_priority_min (policy);
-                int maxPriority = sched_get_priority_max (policy);
-                f32 scale = ((f32)maxPriority - (f32)minPriority) /
-                    ((f32)THEKOGANS_UTIL_REAL_TIME_THREAD_PRIORITY - (f32)THEKOGANS_UTIL_IDLE_THREAD_PRIORITY);
-                param.sched_priority = minPriority + scale * priority;
-                errorCode = pthread_setschedparam (thread, policy, &param);
-                if (errorCode != 0) {
-                    THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
-                }
-            }
-            else {
-                THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
-                    "Priority %d is out of range (%d, %d).",
-                    priority,
-                    THEKOGANS_UTIL_IDLE_THREAD_PRIORITY,
-                    THEKOGANS_UTIL_REAL_TIME_THREAD_PRIORITY);
-            }
-        #endif // defined (TOOLCHAIN_OS_Windows)
-        }
-
-        void Thread::SetThreadAffinity (
-                THEKOGANS_UTIL_THREAD_HANDLE thread,
-                ui32 affinity) {
-        #if defined (TOOLCHAIN_OS_Windows)
-            DWORD affinityMask = 1 << affinity;
-            if (SetThreadAffinityMask (thread, affinityMask) == 0) {
-                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
-                    THEKOGANS_UTIL_OS_ERROR_CODE);
-            }
-        #elif defined (TOOLCHAIN_OS_Linux)
-            cpu_set_t affinityMask;
-            CPU_ZERO (&affinityMask);
-            CPU_SET (affinity, &affinityMask);
-            THEKOGANS_UTIL_ERROR_CODE errorCode =
-                pthread_setaffinity_np (thread, sizeof (affinityMask), &affinityMask);
-            if (errorCode != 0) {
-                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
-            }
-        #elif defined (TOOLCHAIN_OS_OSX)
-            thread_affinity_policy_data_t policy;
-            policy.affinity_tag = affinity;
-            kern_return_t result = thread_policy_set (
-                pthread_mach_thread_np (thread),
-                THREAD_AFFINITY_POLICY,
-                reinterpret_cast<thread_policy_t> (&policy),
-                THREAD_AFFINITY_POLICY_COUNT);
-            if (result != KERN_SUCCESS) {
-                THEKOGANS_UTIL_THROW_MACH_ERROR_CODE_EXCEPTION (result);
-            }
-        #endif // defined (TOOLCHAIN_OS_Windows)
-        }
-
         void Thread::Pause () {
             CPU::Pause ();
         }
@@ -388,75 +422,9 @@ namespace thekogans {
             CPU::YieldSlice ();
         }
 
-    #if defined (TOOLCHAIN_OS_Windows)
-        DWORD WINAPI Thread::ThreadProc (LPVOID data) {
-    #else // defined (TOOLCHAIN_OS_Windows)
-        void *Thread::ThreadProc (void *data) {
-    #endif // defined (TOOLCHAIN_OS_Windows)
-            assert (data != nullptr);
-            Thread *thread = static_cast<Thread *> (data);
-            if (!thread->name.empty ()) {
-            #if defined (TOOLCHAIN_OS_Windows)
-                // This code came from: https://msdn.microsoft.com/en-us/library/xcb2z8hs.aspx
-                const DWORD MS_VC_EXCEPTION = 0x406D1388;
-            #pragma pack (push, 8)
-                struct THREADNAME_INFO {
-                    DWORD dwType; // Must be 0x1000.
-                    LPCSTR szName; // Pointer to name (in user addr space).
-                    DWORD dwThreadID; // Thread ID (-1 = caller thread).
-                    DWORD dwFlags; // Reserved for future use, must be zero.
-
-                    THREADNAME_INFO (
-                        const std::string &name,
-                        THEKOGANS_UTIL_THREAD_HANDLE thread) :
-                        dwType (0x1000),
-                        szName (name.c_str ()),
-                        dwThreadID (::GetThreadId (thread)),
-                        dwFlags (0) {}
-                } info (thread->name, thread->thread);
-            #pragma pack (pop)
-            #pragma warning (push)
-            #pragma warning (disable: 6320 6322)
-                __try {
-                    RaiseException (
-                        MS_VC_EXCEPTION,
-                        0,
-                        sizeof (info) / sizeof (ULONG_PTR),
-                        (ULONG_PTR *)&info);
-                }
-                __except (EXCEPTION_EXECUTE_HANDLER) {
-                }
-            #pragma warning (pop)
-            #elif defined (TOOLCHAIN_OS_OSX)
-                pthread_setname_np (thread->name.c_str ());
-            #else // defined (TOOLCHAIN_OS_OSX)
-                const std::size_t LINUX_MAX_THREAD_NAME = 15;
-                char name[LINUX_MAX_THREAD_NAME + 1];
-                std::size_t length =
-                    std::min (thread->name.size (), LINUX_MAX_THREAD_NAME);
-                strncpy (name, thread->name.c_str (), length);
-                name[length] = '\0';
-                pthread_setname_np (thread->thread, name);
-            #endif // defined (TOOLCHAIN_OS_Windows)
-            }
-        #if !defined (TOOLCHAIN_OS_Windows)
-            thread->joined = false;
-        #endif // !defined (TOOLCHAIN_OS_Windows)
-            thread->exited = false;
-            if (thread->callable) {
-                thread->callable ();
-            }
-            else {
-                thread->Run ();
-            }
-            AtExit (thread->GetThreadHandle ());
-            thread->exited = true;
-            return 0;
-        }
-
         void Thread::AtExit (THEKOGANS_UTIL_THREAD_HANDLE thread) {
-            for (std::size_t i = 0, count = exitFuncList.size (); i < count; ++i) {
-                exitFuncList[i] (thread);
+            for (auto &exitFunc : exitFuncList) {
+                exitFunc (thread);
             }
         }
 
@@ -485,27 +453,48 @@ namespace thekogans {
         }
 
         ThreadReaper::ThreadReaper () :
-                runLoop ("ThreadReaper") {
-            Create (THEKOGANS_UTIL_LOW_THREAD_PRIORITY, THEKOGANS_UTIL_MAX_THREAD_AFFINITY);
+                thread (
+                    [this] () noexcept {
+                        while (true) {
+                            bool empty;
+                            {
+                                LockGuard<Mutex> guard (mutex);
+                                // 1. Only sleep if there is absolutely zero work to track
+                                while (threads.empty ()) {
+                                    notEmpty.Wait (mutex);
+                                }
+                                // 2. Clear out everything that has finished executing naturally
+                                for (std::size_t i = threads.size (); i-- != 0;) {
+                                    if (threads[i].Join (TimeSpec::Zero)) {
+                                        threads.erase (threads.begin () + i);
+                                    }
+                                }
+                                empty = threads.empty ();
+                            }
+                            // 3. If the list is NOT empty, it means only stuck/running threads remain.
+                            // Temporarily yield the CPU so we don't spin at 100%.
+                            if (!empty) {
+                                Sleep (TimeSpec::FromMilliseconds (50));
+                            }
+                        }
+                    }) {
+            thread.SetPriority (THEKOGANS_UTIL_LOW_THREAD_PRIORITY);
         }
 
-        void ThreadReaper::ReapThread (
-                Thread *thread,
-                const TimeSpec &timeSpec,
-                const Deleter &deleter) {
-            if (thread != nullptr) {
-                runLoop.EnqJob (
-                    [thread, timeSpec, deleter] (const RunLoop::Job & /*job*/,
-                            const std::atomic<bool> & /*done*/) {
-                        thread->Wait (timeSpec);
-                        deleter (thread);
-                    }
-                );
-            }
+        void ThreadReaper::ReapThreads (std::vector<Thread> &&threads_) {
+            LockGuard<Mutex> guard (mutex);
+            threads.reserve (threads.size () + threads_.size ());
+            threads.insert (
+                threads.end (),
+                std::make_move_iterator (threads_.begin ()),
+                std::make_move_iterator (threads_.end ()));
+            notEmpty.Signal ();
         }
 
-        void ThreadReaper::Run () noexcept {
-            runLoop.Start ();
+        void ThreadReaper::ReapThread (Thread &&thread) {
+            LockGuard<Mutex> guard (mutex);
+            threads.push_back (std::move (thread));
+            notEmpty.Signal ();
         }
 
     } // namespace util

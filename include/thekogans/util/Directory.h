@@ -73,7 +73,6 @@ namespace thekogans {
         ///     }
         /// }
         /// \endcode
-
         struct _LIB_THEKOGANS_UTIL_DECL Directory {
             struct Entry;
 
@@ -152,9 +151,7 @@ namespace thekogans {
             /// This is on purpose to allow the app to both read it's options from
             /// a file (which might be updated at run-time), and have some/all of
             /// those options overiden on the command line.
-            struct _LIB_THEKOGANS_UTIL_DECL Watcher :
-                    public Singleton<Watcher>,
-                    public Thread {
+            struct _LIB_THEKOGANS_UTIL_DECL Watcher : public Singleton<Watcher> {
                 /// \brief
                 /// Alias for THEKOGANS_UTIL_HANDLE.
                 using WatchId = THEKOGANS_UTIL_HANDLE;
@@ -220,6 +217,7 @@ namespace thekogans {
                 /// Handle to epoll queue that will listen for async events.
                 THEKOGANS_UTIL_HANDLE epollHandle;
             #endif // defined (TOOLCHAIN_OS_Linux)
+                Thread thread;
                 /// \brief
                 /// Alias for OwnerMap<WatchId, Watch>.
                 using Watches = OwnerMap<WatchId, Watch>;
@@ -257,13 +255,6 @@ namespace thekogans {
                 /// Remove a previously added watch.
                 /// \param[in] watchId A watch id returned by AddWatch.
                 void RemoveWatch (WatchId watchId);
-
-            protected:
-                // Thread
-                /// \brief
-                /// Thread override to listen for and dispatch
-                /// change notifications.
-                virtual void Run () noexcept override;
             };
 
             /// \brief

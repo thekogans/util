@@ -26,7 +26,7 @@
 #include "thekogans/util/Constants.h"
 #include "thekogans/util/SystemInfo.h"
 #include "thekogans/util/Singleton.h"
-#include "thekogans/util/Thread2.h"
+#include "thekogans/util/Thread.h"
 #include "thekogans/util/Mutex.h"
 #include "thekogans/util/Barrier.h"
 
@@ -190,7 +190,7 @@ namespace thekogans {
             Barrier barrier;
             /// \brief
             /// Vectorizer workers.
-            std::vector<Thread2> workers;
+            std::vector<Thread> workers;
             // These variables hold the state of the vectorized job.
             /// \brief
             /// Currently executed job.

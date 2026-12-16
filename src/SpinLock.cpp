@@ -18,7 +18,7 @@
 #include <boost/atomic/detail/config.hpp>
 #include <boost/atomic/detail/operations_lockfree.hpp>
 #include <boost/memory_order.hpp>
-#include "thekogans/util/Thread2.h"
+#include "thekogans/util/Thread.h"
 #include "thekogans/util/SpinLock.h"
 
 namespace thekogans {
@@ -44,7 +44,7 @@ namespace thekogans {
                 // line invalidations and better performance.
                 // This code was adapted from the ideas found here:
                 // https://geidav.wordpress.com/tag/exponential-back-off/
-                Thread2::Backoff backoff (maxPauseBeforeYield);
+                Thread::Backoff backoff (maxPauseBeforeYield);
                 while (operations::load (state, boost::memory_order_relaxed) == Locked) {
                     backoff.Pause ();
                 }

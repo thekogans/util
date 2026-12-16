@@ -25,7 +25,7 @@
 #include "thekogans/util/Types.h"
 #include "thekogans/util/Constants.h"
 #include "thekogans/util/RunLoop.h"
-#include "thekogans/util/Thread2.h"
+#include "thekogans/util/Thread.h"
 #include "thekogans/util/Mutex.h"
 #include "thekogans/util/Condition.h"
 #include "thekogans/util/Singleton.h"
@@ -74,7 +74,7 @@ namespace thekogans {
                 /// in here (the working list). This way warm threads will have
                 /// a chance to survive and continue serving if Start is called
                 /// fast enough.
-                std::vector<Thread2> workers;
+                std::vector<Thread> workers;
                 /// \brief
                 /// Synchronization mutex.
                 Mutex workersMutex;

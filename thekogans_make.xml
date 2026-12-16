@@ -163,7 +163,6 @@
     <cpp_header>$(organization)/$(project_directory)/SystemInfo.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/SystemRunLoop.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/Thread.h</cpp_header>
-    <cpp_header>$(organization)/$(project_directory)/Thread2.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/ThreadRunLoop.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/TimeSpec.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/Timer.h</cpp_header>
@@ -690,7 +689,6 @@
     <cpp_source>StringUtils.cpp</cpp_source>
     <cpp_source>SystemInfo.cpp</cpp_source>
     <cpp_source>Thread.cpp</cpp_source>
-    <cpp_source>Thread2.cpp</cpp_source>
     <cpp_source>ThreadRunLoop.cpp</cpp_source>
     <cpp_source>Timer.cpp</cpp_source>
     <cpp_source>TimeSpec.cpp</cpp_source>

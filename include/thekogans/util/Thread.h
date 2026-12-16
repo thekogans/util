@@ -28,6 +28,7 @@
 #endif // defined (TOOLCHAIN_OS_Windows)
 #include <memory>
 #include <functional>
+#include <atomic>
 #include <utility>
 #include <tuple>
 #include "thekogans/util/Config.h"
@@ -35,8 +36,10 @@
 #include "thekogans/util/TimeSpec.h"
 #include "thekogans/util/StringUtils.h"
 #include "thekogans/util/Constants.h"
-#include "thekogans/util/SpinLock.h"
-#include "thekogans/util/ThreadRunLoop.h"
+#include "thekogans/util/RefCounted.h"
+#include "thekogans/util/Mutex.h"
+#include "thekogans/util/Condition.h"
+#include "thekogans/util/Singleton.h"
 
 #if defined (TOOLCHAIN_OS_Windows)
     /// \brief
@@ -113,45 +116,11 @@ namespace thekogans {
         /// \struct Thread Thread.h thekogans/util/Thread.h
         ///
         /// \brief
-        /// Thread is a cross-platform wrapper around POSIX and Windows
-        /// threads. It is an abstract base class meant to be derived
-        /// from. All you need to do is reimplement the Run method.
-        /// Platform specific features like priority and affinity are
-        /// handled in a sensical and uniform way.
+        /// Thread is a cross-platform wrapper around POSIX and Windows threads.
+        /// Platform specific features like thread name, priority and affinity
+        /// are handled in a sensical and uniform way.
         ///
-        /// NOTE: On POSIX systems, threads are created with signals disabled.
         struct _LIB_THEKOGANS_UTIL_DECL Thread {
-        protected:
-            /// \brief
-            /// Thread name.
-            std::string name;
-            std::function<void ()> callable;
-            /// \brief
-            /// OS specific thread handle.
-            THEKOGANS_UTIL_THREAD_HANDLE thread;
-        #if defined (TOOLCHAIN_OS_Windows)
-            /// \brief
-            /// Windows thread id.
-            THEKOGANS_UTIL_THREAD_ID id;
-        #else // defined (TOOLCHAIN_OS_Windows)
-            /// \brief
-            /// true = thread is joinable (waitable).
-            bool joinable;
-            /// \brief
-            /// true = Wait was called.
-            volatile bool joined;
-            /// \brief
-            /// This global lock is used to synchronize
-            /// access to thread creation. On POSIX
-            /// thread creation needs to be done with
-            /// signals disabled. Since threads can
-            /// be created from other threads we need
-            /// to serialize access to pthread_sigmask.
-            static SpinLock spinLock;
-        #endif // !defined (TOOLCHAIN_OS_Windows)
-            /// \brief
-            /// true = thread function has exited.
-            volatile bool exited;
             /// \brief
             /// Alias for void (*) (THEKOGANS_UTIL_THREAD_HANDLE thread).
             using ExitFunc = std::function<void (THEKOGANS_UTIL_THREAD_HANDLE thread)>;
@@ -161,56 +130,155 @@ namespace thekogans {
             /// \brief
             /// List of at exit functions.
             static ExitFuncList exitFuncList;
-            /// \brief
-            /// Main thread handle. Call \see{Thread::SetMainThread} from
-            /// any thread you want to set as main (usually main ()).
-            static THEKOGANS_UTIL_THREAD_HANDLE mainThread;
+
+        protected:
+            struct Impl : public RefCounted {
+                THEKOGANS_UTIL_DECLARE_REF_COUNTED_POINTERS (Impl)
+
+                /// \brief
+                /// Callable constructed from the parameters passed to the
+                /// perfect forwarding ctor.
+                std::function<void ()> callable;
+                /// \brief
+                /// OS specific thread handle.
+                THEKOGANS_UTIL_THREAD_HANDLE thread;
+                /// \brief
+                /// true = thread is joinable (waitable).
+                bool joinable;
+                /// \brief
+                /// true = thread function and exit callbacks have finished.
+                bool finished;
+                /// \brief
+                /// By it's very nature, thread is meant to be accessed
+                // concurrently. Lock to protect access to above state.
+                Mutex mutex;
+                /// \brief
+                ///
+                Condition exitCondition;
+
+                template<
+                    typename F,
+                    typename... Args>
+                explicit Impl (
+                    F &&f_,
+                    Args &&... args_) :
+                    callable ([args = std::make_tuple (std::forward<F> (f_), std::forward<Args> (args_)...)] () mutable {
+                        std::apply (
+                            [] (auto &&func, auto &&... params) {
+                                // 3. Invoke directly. This cleanly bypasses the strict noexcept
+                                // template resolution constraint of std::invoke.
+                                std::forward<decltype (func)> (func)(std::forward<decltype (params)> (params)...);
+                            },
+                            std::move (args));
+                    }),
+                #if defined (TOOLCHAIN_OS_Windows)
+                    thread (THEKOGANS_UTIL_INVALID_HANDLE_VALUE),
+                #endif // defined (TOOLCHAIN_OS_Windows)
+                    joinable (false),
+                    finished (false) {}
+                ~Impl () {
+                    THEKOGANS_UTIL_TRY {
+                        Detach ();
+                    }
+                    THEKOGANS_UTIL_CATCH_AND_IGNORE
+                }
+
+                void Create ();
+
+                /// \brief
+                /// Set thread name.
+                /// \param[in] name Thread name.
+                void SetName (const std::string &name);
+
+                /// \brief
+                /// Set thread priority.
+                /// \param[in] priority Thread priority.
+                void SetPriority (i32 priority);
+
+                /// \brief
+                /// Set thread affinity. This will bind the
+                /// thread to a particular processor.
+                /// \param[in] affinity Thread processor affinity.
+                void SetAffinity (ui32 affinity);
+
+                /// \brief
+                /// Detach from the running thread.
+                /// The thread continues running and pending Join calls return false.
+                void Detach ();
+
+                /// \brief
+                /// Wait for thread to finish.
+                /// \param[in] timeSpec How long to wait for.
+                /// \return true = joined, false = timed out or no longer joinable
+                /// IMPORTANT: timeSpec is a relative value.
+                bool Join (const TimeSpec &timeSpec = TimeSpec::Infinite);
+
+            private:
+                /// \brief
+                /// Thread function.
+            #if defined (TOOLCHAIN_OS_Windows)
+                static DWORD WINAPI ThreadProc (LPVOID data);
+            #else // defined (TOOLCHAIN_OS_Windows)
+                static void *ThreadProc (void *data);
+            #endif // defined (TOOLCHAIN_OS_Windows)
+            };
+            Impl::SharedPtr impl;
 
         public:
             /// \brief
-            /// ctor.
-            /// \param[in] name_ Thread name.
-            /// \param[in] joinable_ true = thread is joinable, false = thread is detached.
-            Thread (
-                const std::string &name_ = std::string (),
-                bool joinable_ = true) :
-                name (name_),
-            #if defined (TOOLCHAIN_OS_Windows)
-                thread (THEKOGANS_UTIL_INVALID_HANDLE_VALUE),
-                exited (true) {}
-            #else // defined (TOOLCHAIN_OS_Windows)
-                joinable (joinable_),
-                joined (true),
-                exited (true) {}
-            #endif // defined (TOOLCHAIN_OS_Windows)
-            Thread (Thread &&other) noexcept;
-            template<
-                    class F,
-                    class... Args,
-                    typename = std::enable_if_t<std::is_invocable_v<F, Args...>>>
-            explicit Thread (
-                    F &&f_,
-                    Args &&... args_) :
-                #if defined (TOOLCHAIN_OS_Windows)
-                    thread (THEKOGANS_UTIL_INVALID_HANDLE_VALUE),
-                    exited (true) {
-                #else // defined (TOOLCHAIN_OS_Windows)
-                    joinable (true),
-                    joined (true),
-                    exited (true) {
-                #endif // defined (TOOLCHAIN_OS_Windows)
-                // Move/forward everything safely into a captured tuple
-                callable = [f = std::forward<F> (f_), args = std::make_tuple (std::forward<Args> (args_)...)] () mutable {
-                    // std::apply unpacks the tuple back into a variadic sequence of arguments
-                    std::apply (std::move (f), std::move (args));
-                };
-                Create ();
-            }
+            /// Move ctor.
+            /// \param[in] other Thread to move.
+            Thread (Thread &&other) noexcept :
+                impl (std::move (other.impl)) {}
             /// \brief
-            /// Virtual dtor.
-            virtual ~Thread ();
+            /// Perfect forwarding ctor.
+            /// \param[in] f_ Function object.
+            /// \param[in] args_ Variable list of arguments passed to f_.
+            template<
+                typename F,
+                typename... Args>
+            explicit Thread (
+                    F &&f,
+                    Args &&... args) :
+                    impl (new Impl (std::forward<F> (f), std::forward<Args> (args)...)) {
+                impl->Create ();
+            }
 
+            /// \brief
+            /// Move assignment operator.
+            /// \param[in] other Thread to move assign.
             Thread &operator = (Thread &&other) noexcept;
+
+            /// \brief
+            /// Set thread name.
+            /// \param[in] name Thread name.
+            void SetName (const std::string &name);
+
+            /// \brief
+            /// Set thread priority.
+            /// \param[in] priority Thread priority.
+            void SetPriority (i32 priority);
+
+            /// \brief
+            /// Set thread affinity. This will bind the
+            /// thread to a particular processor.
+            /// NOTE: Unlike SetPriority, SetAffinity is an advisory function.
+            /// It will do it's best to honor your request, but if it doesn't
+            /// succeed, it won't complain.
+            /// \param[in] affinity Thread processor affinity.
+            void SetAffinity (ui32 affinity);
+
+            /// \brief
+            /// Detach from the running thread.
+            /// The thread continues running and pending Join calls return false.
+            void Detach ();
+
+            /// \brief
+            /// Wait for thread to finish.
+            /// \param[in] timeSpec How long to wait for.
+            /// \return true = joined, false = timed out or no longer joinable
+            /// IMPORTANT: timeSpec is a relative value.
+            bool Join (const TimeSpec &timeSpec = TimeSpec::Infinite);
 
             /// \brief
             /// Register an at exit function to be called when each thread terminates.
@@ -220,7 +288,7 @@ namespace thekogans {
             /// \brief
             /// Get scheduler policy.
             /// \return scheduling policy in effect for this thread.
-            static i32 GetPolicy ();
+            static i32 GetSchedulerPolicy ();
             /// \brief
             /// Priority range.
             /// first = lowest
@@ -230,7 +298,7 @@ namespace thekogans {
             /// Get policy priority range.
             /// \param[in] policy Policy for which to return priority range.
             /// \return Priority range for a given policy.
-            static PriorityRange GetPriorityRange (i32 policy = GetPolicy ());
+            static PriorityRange GetPriorityRange (i32 policy = GetSchedulerPolicy ());
 
             /// \brief
             /// "idle"
@@ -265,35 +333,44 @@ namespace thekogans {
             static i32 stringToPriority (const std::string &priority);
 
             /// \brief
-            /// Return thread name.
-            /// \return Thread name.
-            inline const std::string &GetName () const {
-                return name;
+            /// Return current thread handle.
+            /// \return Current thread handle.
+            static THEKOGANS_UTIL_THREAD_HANDLE GetCurrThreadHandle () {
+            #if defined (TOOLCHAIN_OS_Windows)
+                return GetCurrentThread ();
+            #else // defined (TOOLCHAIN_OS_Windows)
+                return pthread_self ();
+            #endif // defined (TOOLCHAIN_OS_Windows)
+            }
+            /// \brief
+            /// Return this thread handle.
+            /// \return this thread handle.
+            inline THEKOGANS_UTIL_THREAD_HANDLE GetThreadHandle () const {
+                return impl->thread;
             }
 
             /// \brief
-            /// Create the thread.
-            /// \param[in] priority Thread priority.
-            /// \param[in] affinity Thread processor affinity.
-            void Create (
-                i32 priority = THEKOGANS_UTIL_NORMAL_THREAD_PRIORITY,
-                ui32 affinity = THEKOGANS_UTIL_MAX_THREAD_AFFINITY);
-
+            /// Return current thread id.
+            /// \return Current thread id.
+            static THEKOGANS_UTIL_THREAD_ID GetCurrThreadId () {
+            #if defined (TOOLCHAIN_OS_Windows)
+                return GetCurrentThreadId ();
+            #elif defined (TOOLCHAIN_OS_Linux)
+                return gettid ();
+            #elif defined (TOOLCHAIN_OS_OSX)
+                THEKOGANS_UTIL_THREAD_ID id;
+                pthread_threadid_np (0, &id);
+                return id;
+            #endif // defined (TOOLCHAIN_OS_Windows)
+            }
+        #if defined (TOOLCHAIN_OS_Windows)
             /// \brief
-            /// Wait for thread to finish.
-            /// \param[in] timeSpec How long to wait for.
-            /// \return true = succeeded, false = timed out
-            /// IMPORTANT: timeSpec is a relative value.
-            /// On POSIX (pthreads) systems Wait will add
-            /// the current time to the value provided
-            /// before calling pthread_timedwait_np.
-            /// VERY IMPORTANT: POSIX dictates that if you call
-            /// pthread_join/pthread_timedjoin_np more than once,
-            /// the second calls behavior is undefined. This is
-            /// why Thread uses bool joinable. Wait sets it to
-            /// false after a successful join and returns false
-            /// thereafter.
-            bool Wait (const TimeSpec &timeSpec = TimeSpec::Infinite);
+            /// Return this thread id.
+            /// \return this thread id.
+            inline THEKOGANS_UTIL_THREAD_ID GetThreadId () const {
+                return id;
+            }
+        #endif // defined (TOOLCHAIN_OS_Windows)
 
             /// \struct Thread::Backoff Thread.h thekogans/util/Thread.h
             ///
@@ -350,103 +427,6 @@ namespace thekogans {
             /// \brief
             /// Yield the current thread's time slice.
             static void YieldSlice ();
-
-            /// \brief
-            /// Set thread priority.
-            /// \param[in] priority Thread priority.
-            static void SetThreadPriority (
-                THEKOGANS_UTIL_THREAD_HANDLE thread,
-                i32 priority);
-
-            /// \brief
-            /// Set thread affinity. This will bind the
-            /// thread to a particular processor.
-            /// \param[in] affinity Thread processor affinity.
-            static void SetThreadAffinity (
-                THEKOGANS_UTIL_THREAD_HANDLE thread,
-                ui32 affinity);
-
-            /// \brief
-            /// Return current thread handle.
-            /// \return Current thread handle.
-            static THEKOGANS_UTIL_THREAD_HANDLE GetCurrThreadHandle () {
-            #if defined (TOOLCHAIN_OS_Windows)
-                return GetCurrentThread ();
-            #else // defined (TOOLCHAIN_OS_Windows)
-                return pthread_self ();
-            #endif // defined (TOOLCHAIN_OS_Windows)
-            }
-            /// \brief
-            /// Return this thread handle.
-            /// \return this thread handle.
-            inline THEKOGANS_UTIL_THREAD_HANDLE GetThreadHandle () const {
-                return thread;
-            }
-
-            /// \brief
-            /// Return current thread id.
-            /// \return Current thread id.
-            static THEKOGANS_UTIL_THREAD_ID GetCurrThreadId () {
-            #if defined (TOOLCHAIN_OS_Windows)
-                return GetCurrentThreadId ();
-            #elif defined (TOOLCHAIN_OS_Linux)
-                return gettid ();
-            #elif defined (TOOLCHAIN_OS_OSX)
-                THEKOGANS_UTIL_THREAD_ID id;
-                pthread_threadid_np (0, &id);
-                return id;
-            #endif // defined (TOOLCHAIN_OS_Windows)
-            }
-        #if defined (TOOLCHAIN_OS_Windows)
-            /// \brief
-            /// Return this thread id.
-            /// \return this thread id.
-            inline THEKOGANS_UTIL_THREAD_ID GetThreadId () const {
-                return id;
-            }
-        #endif // defined (TOOLCHAIN_OS_Windows)
-
-            /// \brief
-            /// Call this function from main () or any other thread you
-            /// want to set as main.
-            /// NOTE: mainThread is initialized by GetCurrThreadHandle ()
-            /// and if static initialization is done correctly by the runtime
-            /// should, by default, be initialized with main threads handle.
-            /// \param[in] mainThread_ Thread handle to set as main.
-            static void SetMainThread (
-                    THEKOGANS_UTIL_THREAD_HANDLE mainThread_ = GetCurrThreadHandle ()) {
-                mainThread = mainThread_;
-            }
-            /// \brief
-            /// Return true if the given thread is the main thread.
-            /// \param[in] thread Thread handle o test if main.
-            /// \return true == thread is the main thread.
-            static bool IsMainThread (
-                    THEKOGANS_UTIL_THREAD_HANDLE thread = GetCurrThreadHandle ()) {
-            #if defined (TOOLCHAIN_OS_Windows)
-                return thread == mainThread;
-            #else // defined (TOOLCHAIN_OS_Windows)
-                return pthread_equal (thread, mainThread) != 0;
-            #endif // defined (TOOLCHAIN_OS_Windows)
-            }
-
-        protected:
-            /// \brief
-            /// Derivative classes must override this method
-            /// to provide their own thread implementation.
-            /// IMPORTANT: Note the noexcept. It's there to remind
-            /// you that if your Run implementation leaks exceptions,
-            /// your application will crash.
-            virtual void Run () noexcept = 0;
-
-        private:
-            /// \brief
-            /// Thread function.
-        #if defined (TOOLCHAIN_OS_Windows)
-            static DWORD WINAPI ThreadProc (LPVOID data);
-        #else // defined (TOOLCHAIN_OS_Windows)
-            static void *ThreadProc (void *data);
-        #endif // defined (TOOLCHAIN_OS_Windows)
 
             /// \brief
             /// Call registered at exit functions.
@@ -585,53 +565,44 @@ namespace thekogans {
         /// \struct ThreadReaper Thread.h thekogans/util/Thread.h
         ///
         /// \brief
-        /// ThreadReaper is a \see{Singleton} whose job is to wait for given
-        /// threads to exit, join with them to release the system resources and
-        /// delete the \see{Thread} wrapper. It should be used by \see{Thread}
-        /// derivatives at the end of their \see{Thread::Run} method like this:
-        ///
-        /// \code{.cpp}
-        /// void SomeThread::Run () {
-        ///     ...
-        ///     ThreadReaper::Instance ()->ReapThread (this);
-        /// }
-        /// \endcode
-        ///
-        /// This mechanism allows the thread to control it's own lifetime and
-        /// cleanup after itself avoiding leaks.
-        struct _LIB_THEKOGANS_UTIL_DECL ThreadReaper :
-                public Thread,
-                public Singleton<ThreadReaper> {
-            /// \brief
-            /// Alias for std::function<void (Thread * /*thread*/)>.
-            using Deleter = std::function<void (Thread * /*thread*/)>;
-
+        /// ThreadReaper is a \see{Singleton} whose job it is to wait for the
+        /// given threads to exit, and join with them to release the system
+        /// resources. It's utility is in tear down of cooperative thread pools.
+        /// The pool wrapper can offload the actual waiting on the join to the
+        /// reaper and go about it's business without being blocked (dtor?).
+        struct _LIB_THEKOGANS_UTIL_DECL ThreadReaper : public Singleton<ThreadReaper> {
         private:
             /// \brief
-            /// \see{ThreadRunLoop} that will be executed in this thread.
-            ThreadRunLoop runLoop;
+            /// The reaper thread. Walks the threads vector, joining with them.
+            Thread thread;
+            /// \brief
+            /// Zombie threads we need to reap.
+            std::vector<Thread> threads;
+            /// \brief
+            /// We're a thread safe system singleton. We need to protect
+            /// threads from concurrent access.
+            Mutex mutex;
+            /// \brief
+            /// Signal to our worker that new souls arrived for reaping.
+            Condition notEmpty;
 
         public:
             /// \brief
-            /// ctor.
+            /// ctor. Create our reaper thread.
+            /// The thread is set to low priority to not interfere with
+            /// main system functions. Reaping is an idle activity at best.
             ThreadReaper ();
 
             /// \brief
             /// Given a \see{Thread} to reap, create a lambda job that will wait for it to exit,
             /// join with it, and then delete the \see{Thread} wrapper.
             /// \param[in] thread \see{Thread} to reap.
-            /// \param[in] timeSpec How long to wait for \see{Thread} to exit.
-            /// \param[in] deleter Deleter used to deallocate the thread pointer.
-            void ReapThread (
-                Thread *thread,
-                const TimeSpec &timeSpec = TimeSpec::Infinite,
-                const Deleter &deleter = [] (Thread *thread) {delete thread;});
-
-        private:
-            // Thread
+            void ReapThreads (std::vector<Thread> &&threads_);
             /// \brief
-            /// Worker thread.
-            virtual void Run () noexcept override;
+            /// Add the given \see{Thread} to the threads queue and signal
+            /// the reaper thread that there are fresh souls to reap.
+            /// \param[in] thread \see{Thread} to reap.
+            void ReapThread (Thread &&thread);
         };
 
     } // namespace util

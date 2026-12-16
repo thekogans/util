@@ -62,7 +62,6 @@ namespace thekogans {
         ///     }
         /// }
         /// \endcode
-
         struct _LIB_THEKOGANS_UTIL_DECL ThreadRunLoop : public RunLoop {
             /// \brief
             /// Declare \see{RefCounted} pointers.

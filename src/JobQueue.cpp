@@ -68,7 +68,7 @@ namespace thekogans {
                             workerName = state->name;
                         }
                     }
-                    Thread2 worker (
+                    Thread worker (
                         [generation, workerCallback = state->workerCallback] (
                                 RunLoop::State::SharedPtr state) noexcept {
                             RunLoop::WorkerInitializer workerInitializer (workerCallback);
@@ -112,7 +112,7 @@ namespace thekogans {
                     state->jobsNotEmpty.SignalAll ();
                     state->notPaused.SignalAll ();
                 }
-                ThreadReaper2::Instance ()->ReapThreads (std::move (state->workers));
+                ThreadReaper::Instance ()->ReapThreads (std::move (state->workers));
                 //  Cancel all running jobs.
                 if (cancelRunningJobs) {
                     CancelRunningJobs ();

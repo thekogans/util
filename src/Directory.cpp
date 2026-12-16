@@ -256,16 +256,201 @@ namespace thekogans {
         THEKOGANS_UTIL_IMPLEMENT_HEAP_FUNCTIONS (Directory::Watcher::Watch)
 
         Directory::Watcher::Watcher () :
-            Thread ("Directory::Watcher"),
             #if defined (TOOLCHAIN_OS_Windows)
-                handle (CreateIoCompletionPort (
-                    THEKOGANS_UTIL_INVALID_HANDLE_VALUE, 0, 0, 1)) {
+                handle (CreateIoCompletionPort (THEKOGANS_UTIL_INVALID_HANDLE_VALUE, 0, 0, 1)),
             #elif defined (TOOLCHAIN_OS_Linux)
                 handle (inotify_init1 (IN_NONBLOCK)),
-                epollHandle (epoll_create (5)) {
+                epollHandle (epoll_create (5)),
             #elif defined (TOOLCHAIN_OS_OSX)
-                handle (kqueue ()) {
+                handle (kqueue ()),
             #endif // defined (TOOLCHAIN_OS_Windows)
+                thread ([&] () noexcept {
+                    while (1) {
+                        THEKOGANS_UTIL_TRY {
+                        #if defined (TOOLCHAIN_OS_Windows)
+                            static const ui32 maxEvents = 256;
+                            OVERLAPPED_ENTRY iocpEvents[maxEvents];
+                            ULONG count = 0;
+                            if (GetQueuedCompletionStatusEx (handle, iocpEvents,
+                                    maxEvents, &count, INFINITE, FALSE) && count > 0) {
+                                for (ULONG i = 0; i < count; ++i) {
+                                    std::string directory;
+                                    EventSink *eventSink = nullptr;
+                                    WatchId watchId = 0;
+                                    ui8 buffer[Watch::BUFFER_SIZE];
+                                    {
+                                        LockGuard<SpinLock> guard (spinLock);
+                                        Watches::iterator it = watches.find (
+                                            (WatchId)iocpEvents[i].lpCompletionKey);
+                                        if (it != watches.end ()) {
+                                            directory = it->second->directory;
+                                            eventSink = &it->second->eventSink;
+                                            watchId = it->second->handle;
+                                            memcpy (buffer, it->second->buffer, Watch::BUFFER_SIZE);
+                                            it->second->ReadDirectoryChanges ();
+                                        }
+                                    }
+                                    if (eventSink != nullptr) {
+                                        PFILE_NOTIFY_INFORMATION notify = nullptr;
+                                        size_t offset = 0;
+                                        do {
+                                            notify = (PFILE_NOTIFY_INFORMATION)&buffer[offset];
+                                            offset += notify->NextEntryOffset;
+                                            std::string entryName =
+                                                os::windows::UTF16ToUTF8 (
+                                                    notify->FileName,
+                                                    (std::size_t)(notify->FileNameLength / sizeof (WCHAR)));
+                                            switch (notify->Action) {
+                                                case FILE_ACTION_RENAMED_NEW_NAME:
+                                                case FILE_ACTION_ADDED: {
+                                                    eventSink->HandleAdd (watchId, directory,
+                                                        Directory::Entry (
+                                                            MakePath (directory, entryName)));
+                                                    break;
+                                                }
+                                                case FILE_ACTION_RENAMED_OLD_NAME:
+                                                case FILE_ACTION_REMOVED: {
+                                                    Directory::Entry entry;
+                                                    entry.name = entryName;
+                                                    eventSink->HandleDelete (watchId, directory, entry);
+                                                    break;
+                                                }
+                                                case FILE_ACTION_MODIFIED: {
+                                                    eventSink->HandleModified (watchId, directory,
+                                                        Directory::Entry (
+                                                            MakePath (directory, entryName)));
+                                                    break;
+                                                }
+                                            }
+                                        } while (notify->NextEntryOffset != 0);
+                                    }
+                                }
+                            }
+                        #elif defined (TOOLCHAIN_OS_Linux)
+                            epoll_event epollEvent = {0};
+                            int count = epoll_wait (epollHandle, &epollEvent, 1, -1);
+                            if (count < 0) {
+                                THEKOGANS_UTIL_ERROR_CODE errorCode = THEKOGANS_UTIL_OS_ERROR_CODE;
+                                if (errorCode != EINTR) {
+                                    THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
+                                }
+                            }
+                            else if (count == 1 && epollEvent.data.fd == handle) {
+                                unsigned long length = 0;
+                                ioctl (handle, FIONREAD, &length);
+                                if (length > 0) {
+                                    std::vector<char> buffer (length);
+                                    if (read (handle, buffer.data (), length) != (int)length) {
+                                        THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
+                                            THEKOGANS_UTIL_OS_ERROR_CODE);
+                                    }
+                                    for (ui32 i = 0; i < length;) {
+                                        inotify_event *event = (inotify_event *)&buffer[i];
+                                        std::string directory;
+                                        EventSink *eventSink = nullptr;
+                                        WatchId watchId = THEKOGANS_UTIL_INVALID_HANDLE_VALUE;
+                                        {
+                                            LockGuard<SpinLock> guard (spinLock);
+                                            Watches::iterator it = watches.find (event->wd);
+                                            if (it != watches.end ()) {
+                                                directory = it->second->directory;
+                                                eventSink = &it->second->eventSink;
+                                                watchId = it->second->handle;
+                                            }
+                                        }
+                                        if (eventSink != nullptr) {
+                                            if (Flags32 (event->mask).Test (IN_MOVED_TO) ||
+                                                    Flags32 (event->mask).Test (IN_CREATE)) {
+                                                eventSink->HandleAdd (watchId, directory,
+                                                    Directory::Entry (MakePath (directory, event->name)));
+                                            }
+                                            if (Flags32 (event->mask).Test (IN_MOVED_FROM) ||
+                                                    Flags32 (event->mask).Test (IN_DELETE)) {
+                                                Directory::Entry entry;
+                                                entry.name = event->name;
+                                                eventSink->HandleDelete (watchId, directory, entry);
+                                            }
+                                            if (Flags32 (event->mask).Test (IN_CLOSE_WRITE)) {
+                                                eventSink->HandleModified (watchId, directory,
+                                                    Directory::Entry (MakePath (directory, event->name)));
+                                            }
+                                        }
+                                        i += sizeof (inotify_event) + event->len;
+                                    }
+                                }
+                            }
+                        #elif defined (TOOLCHAIN_OS_OSX)
+                            static const ui32 maxEvents = 256;
+                            keventStruct kqueueEvents[maxEvents];
+                            int count = keventFunc (handle, 0, 0, kqueueEvents, maxEvents, 0);
+                            if (count < 0) {
+                                THEKOGANS_UTIL_ERROR_CODE errorCode = THEKOGANS_UTIL_OS_ERROR_CODE;
+                                if (errorCode != EINTR) {
+                                    THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
+                                }
+                            }
+                            else {
+                                std::set<WatchId> watches;
+                                for (int i = 0; i < count; ++i) {
+                                    if (kqueueEvents[i].flags & EV_ERROR) {
+                                        std::string directory;
+                                        EventSink *eventSink = nullptr;
+                                        WatchId watchId = 0;
+                                        {
+                                            LockGuard<SpinLock> guard (spinLock);
+                                            Watches::iterator jt = this->watches.find (
+                                                (WatchId)kqueueEvents[i].udata);
+                                            if (jt != this->watches.end ()) {
+                                                directory = jt->second->directory;
+                                                eventSink = &jt->second->eventSink;
+                                                watchId = jt->second->handle;
+                                            }
+                                        }
+                                        if (eventSink != nullptr) {
+                                            eventSink->HandleError (watchId, directory,
+                                                THEKOGANS_UTIL_ERROR_CODE_EXCEPTION (
+                                                    (THEKOGANS_UTIL_ERROR_CODE)kqueueEvents[i].data));
+                                        }
+                                    }
+                                    else {
+                                        watches.insert ((WatchId)kqueueEvents[i].udata);
+                                    }
+                                }
+                                for (const auto &watch : watches) {
+                                    std::string directory;
+                                    EventSink *eventSink = nullptr;
+                                    WatchId watchId = 0;
+                                    std::list<Directory::Entry> added;
+                                    std::list<Directory::Entry> deleted;
+                                    std::list<Directory::Entry> modified;
+                                    {
+                                        LockGuard<SpinLock> guard (spinLock);
+                                        Watches::iterator jt = this->watches.find (watch);
+                                        if (jt != this->watches.end ()) {
+                                            directory = jt->second->directory;
+                                            eventSink = &jt->second->eventSink;
+                                            watchId = jt->second->handle;
+                                            jt->second->Update (added, deleted, modified);
+                                        }
+                                    }
+                                    if (eventSink != nullptr) {
+                                        for (const auto &entry : added) {
+                                            eventSink->HandleAdd (watchId, directory, entry);
+                                        }
+                                        for (const auto &entry : deleted) {
+                                            eventSink->HandleDelete (watchId, directory, entry);
+                                        }
+                                        for (const auto &entry : modified) {
+                                            eventSink->HandleModified (watchId, directory, entry);
+                                        }
+                                    }
+                                }
+                            }
+                        #endif // defined (TOOLCHAIN_OS_Windows)
+                        }
+                        THEKOGANS_UTIL_CATCH_AND_LOG_SUBSYSTEM (THEKOGANS_UTIL)
+                    }
+                }) {
             if (handle == THEKOGANS_UTIL_INVALID_HANDLE_VALUE) {
                 THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
                     THEKOGANS_UTIL_OS_ERROR_CODE);
@@ -283,7 +468,7 @@ namespace thekogans {
                     THEKOGANS_UTIL_OS_ERROR_CODE);
             }
         #endif // defined (TOOLCHAIN_OS_Linux)
-            Create (THEKOGANS_UTIL_NORMAL_THREAD_PRIORITY);
+            thread.SetName ("Directory::Watcher");
         }
 
         Directory::Watcher::~Watcher () {
@@ -326,194 +511,6 @@ namespace thekogans {
             else {
                 THEKOGANS_UTIL_THROW_STRING_EXCEPTION (
                     "Can't find the watch for id: %x", watchId);
-            }
-        }
-
-        void Directory::Watcher::Run () noexcept {
-            while (1) {
-                THEKOGANS_UTIL_TRY {
-                #if defined (TOOLCHAIN_OS_Windows)
-                    static const ui32 maxEvents = 256;
-                    OVERLAPPED_ENTRY iocpEvents[maxEvents];
-                    ULONG count = 0;
-                    if (GetQueuedCompletionStatusEx (handle, iocpEvents,
-                            maxEvents, &count, INFINITE, FALSE) && count > 0) {
-                        for (ULONG i = 0; i < count; ++i) {
-                            std::string directory;
-                            EventSink *eventSink = nullptr;
-                            WatchId watchId = 0;
-                            ui8 buffer[Watch::BUFFER_SIZE];
-                            {
-                                LockGuard<SpinLock> guard (spinLock);
-                                Watches::iterator it = watches.find (
-                                    (WatchId)iocpEvents[i].lpCompletionKey);
-                                if (it != watches.end ()) {
-                                    directory = it->second->directory;
-                                    eventSink = &it->second->eventSink;
-                                    watchId = it->second->handle;
-                                    memcpy (buffer, it->second->buffer, Watch::BUFFER_SIZE);
-                                    it->second->ReadDirectoryChanges ();
-                                }
-                            }
-                            if (eventSink != nullptr) {
-                                PFILE_NOTIFY_INFORMATION notify = nullptr;
-                                size_t offset = 0;
-                                do {
-                                    notify = (PFILE_NOTIFY_INFORMATION)&buffer[offset];
-                                    offset += notify->NextEntryOffset;
-                                    std::string entryName =
-                                        os::windows::UTF16ToUTF8 (
-                                            notify->FileName,
-                                            (std::size_t)(notify->FileNameLength / sizeof (WCHAR)));
-                                    switch (notify->Action) {
-                                        case FILE_ACTION_RENAMED_NEW_NAME:
-                                        case FILE_ACTION_ADDED: {
-                                            eventSink->HandleAdd (watchId, directory,
-                                                Directory::Entry (
-                                                    MakePath (directory, entryName)));
-                                            break;
-                                        }
-                                        case FILE_ACTION_RENAMED_OLD_NAME:
-                                        case FILE_ACTION_REMOVED: {
-                                            Directory::Entry entry;
-                                            entry.name = entryName;
-                                            eventSink->HandleDelete (watchId, directory, entry);
-                                            break;
-                                        }
-                                        case FILE_ACTION_MODIFIED: {
-                                            eventSink->HandleModified (watchId, directory,
-                                                Directory::Entry (
-                                                    MakePath (directory, entryName)));
-                                            break;
-                                        }
-                                    }
-                                } while (notify->NextEntryOffset != 0);
-                            }
-                        }
-                    }
-                #elif defined (TOOLCHAIN_OS_Linux)
-                    epoll_event epollEvent = {0};
-                    int count = epoll_wait (epollHandle, &epollEvent, 1, -1);
-                    if (count < 0) {
-                        THEKOGANS_UTIL_ERROR_CODE errorCode = THEKOGANS_UTIL_OS_ERROR_CODE;
-                        if (errorCode != EINTR) {
-                            THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
-                        }
-                    }
-                    else if (count == 1 && epollEvent.data.fd == handle) {
-                        unsigned long length = 0;
-                        ioctl (handle, FIONREAD, &length);
-                        if (length > 0) {
-                            std::vector<char> buffer (length);
-                            if (read (handle, buffer.data (), length) != (int)length) {
-                                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
-                                    THEKOGANS_UTIL_OS_ERROR_CODE);
-                            }
-                            for (ui32 i = 0; i < length;) {
-                                inotify_event *event = (inotify_event *)&buffer[i];
-                                std::string directory;
-                                EventSink *eventSink = nullptr;
-                                WatchId watchId = THEKOGANS_UTIL_INVALID_HANDLE_VALUE;
-                                {
-                                    LockGuard<SpinLock> guard (spinLock);
-                                    Watches::iterator it = watches.find (event->wd);
-                                    if (it != watches.end ()) {
-                                        directory = it->second->directory;
-                                        eventSink = &it->second->eventSink;
-                                        watchId = it->second->handle;
-                                    }
-                                }
-                                if (eventSink != nullptr) {
-                                    if (Flags32 (event->mask).Test (IN_MOVED_TO) ||
-                                            Flags32 (event->mask).Test (IN_CREATE)) {
-                                        eventSink->HandleAdd (watchId, directory,
-                                            Directory::Entry (MakePath (directory, event->name)));
-                                    }
-                                    if (Flags32 (event->mask).Test (IN_MOVED_FROM) ||
-                                            Flags32 (event->mask).Test (IN_DELETE)) {
-                                        Directory::Entry entry;
-                                        entry.name = event->name;
-                                        eventSink->HandleDelete (watchId, directory, entry);
-                                    }
-                                    if (Flags32 (event->mask).Test (IN_CLOSE_WRITE)) {
-                                        eventSink->HandleModified (watchId, directory,
-                                            Directory::Entry (MakePath (directory, event->name)));
-                                    }
-                                }
-                                i += sizeof (inotify_event) + event->len;
-                            }
-                        }
-                    }
-                #elif defined (TOOLCHAIN_OS_OSX)
-                    static const ui32 maxEvents = 256;
-                    keventStruct kqueueEvents[maxEvents];
-                    int count = keventFunc (handle, 0, 0, kqueueEvents, maxEvents, 0);
-                    if (count < 0) {
-                        THEKOGANS_UTIL_ERROR_CODE errorCode = THEKOGANS_UTIL_OS_ERROR_CODE;
-                        if (errorCode != EINTR) {
-                            THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
-                        }
-                    }
-                    else {
-                        std::set<WatchId> watches;
-                        for (int i = 0; i < count; ++i) {
-                            if (kqueueEvents[i].flags & EV_ERROR) {
-                                std::string directory;
-                                EventSink *eventSink = nullptr;
-                                WatchId watchId = 0;
-                                {
-                                    LockGuard<SpinLock> guard (spinLock);
-                                    Watches::iterator jt = this->watches.find (
-                                        (WatchId)kqueueEvents[i].udata);
-                                    if (jt != this->watches.end ()) {
-                                        directory = jt->second->directory;
-                                        eventSink = &jt->second->eventSink;
-                                        watchId = jt->second->handle;
-                                    }
-                                }
-                                if (eventSink != nullptr) {
-                                    eventSink->HandleError (watchId, directory,
-                                        THEKOGANS_UTIL_ERROR_CODE_EXCEPTION (
-                                            (THEKOGANS_UTIL_ERROR_CODE)kqueueEvents[i].data));
-                                }
-                            }
-                            else {
-                                watches.insert ((WatchId)kqueueEvents[i].udata);
-                            }
-                        }
-                        for (const auto &watch : watches) {
-                            std::string directory;
-                            EventSink *eventSink = nullptr;
-                            WatchId watchId = 0;
-                            std::list<Directory::Entry> added;
-                            std::list<Directory::Entry> deleted;
-                            std::list<Directory::Entry> modified;
-                            {
-                                LockGuard<SpinLock> guard (spinLock);
-                                Watches::iterator jt = this->watches.find (watch);
-                                if (jt != this->watches.end ()) {
-                                    directory = jt->second->directory;
-                                    eventSink = &jt->second->eventSink;
-                                    watchId = jt->second->handle;
-                                    jt->second->Update (added, deleted, modified);
-                                }
-                            }
-                            if (eventSink != nullptr) {
-                                for (const auto &entry : added) {
-                                    eventSink->HandleAdd (watchId, directory, entry);
-                                }
-                                for (const auto &entry : deleted) {
-                                    eventSink->HandleDelete (watchId, directory, entry);
-                                }
-                                for (const auto &entry : modified) {
-                                    eventSink->HandleModified (watchId, directory, entry);
-                                }
-                            }
-                        }
-                    }
-                #endif // defined (TOOLCHAIN_OS_Windows)
-                }
-                THEKOGANS_UTIL_CATCH_AND_LOG_SUBSYSTEM (THEKOGANS_UTIL)
             }
         }
 

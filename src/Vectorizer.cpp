@@ -99,7 +99,7 @@ namespace thekogans {
                 }
             } doneJob (workers.size () + 1);
             Execute (doneJob, 1);
-            ThreadReaper2::Instance ()->ReapThreads (std::move (workers));
+            ThreadReaper::Instance ()->ReapThreads (std::move (workers));
         }
 
         void Vectorizer::Execute (

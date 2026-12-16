@@ -201,23 +201,41 @@ namespace thekogans {
                 };
 
                 namespace {
-                    struct TimerKQueue :
-                            public Singleton<TimerKQueue>,
-                            public Thread {
+                    struct TimerKQueue : public Singleton<TimerKQueue> {
                     private:
                         THEKOGANS_UTIL_HANDLE handle;
+                        Thread thread;
                         std::atomic<ui64> idPool;
 
                     public:
                         TimerKQueue () :
-                                Thread ("TimerKQueue"),
                                 handle (kqueue ()),
+                                thread ([&] () noexcept {
+                                    const int MaxEventsBatch = 32;
+                                    keventStruct kqueueEvents[MaxEventsBatch];
+                                    while (1) {
+                                        int count = keventFunc (
+                                            handle, 0, 0, kqueueEvents, MaxEventsBatch, 0);
+                                        for (int i = 0; i < count; ++i) {
+                                            KQueueTimer::SharedPtr timer =
+                                                KQueueTimerRegistry::Instance ()->Get (
+                                                    (KQueueTimerRegistry::Token::ValueType)kqueueEvents[i].udata);
+                                            if (timer != nullptr) {
+                                                if ((kqueueEvents[i].flags & EV_ONESHOT) == EV_ONESHOT) {
+                                                    timer->running = false;
+                                                }
+                                                timer->timerCallback (timer->userData);
+                                            }
+                                        }
+                                    }
+                                }),
                                 idPool (0) {
                             if (handle == THEKOGANS_UTIL_INVALID_HANDLE_VALUE) {
                                 THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
                                     THEKOGANS_UTIL_OS_ERROR_CODE);
                             }
-                            Create (THEKOGANS_UTIL_HIGH_THREAD_PRIORITY);
+                            thread.SetName ("TimerKQueue");
+                            thread.SetPriority (THEKOGANS_UTIL_HIGH_THREAD_PRIORITY);
                         }
                         // Considering this is a singleton, if this dtor ever gets
                         // called, we have a big problem. It's here only for show and
@@ -315,27 +333,6 @@ namespace thekogans {
                             else {
                                 THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
                                     THEKOGANS_UTIL_OS_ERROR_CODE_EINVAL);
-                            }
-                        }
-
-                    private:
-                        virtual void Run () noexcept {
-                            const int MaxEventsBatch = 32;
-                            keventStruct kqueueEvents[MaxEventsBatch];
-                            while (1) {
-                                int count = keventFunc (
-                                    handle, 0, 0, kqueueEvents, MaxEventsBatch, 0);
-                                for (int i = 0; i < count; ++i) {
-                                    KQueueTimer::SharedPtr timer =
-                                        KQueueTimerRegistry::Instance ()->Get (
-                                            (KQueueTimerRegistry::Token::ValueType)kqueueEvents[i].udata);
-                                    if (timer != nullptr) {
-                                        if ((kqueueEvents[i].flags & EV_ONESHOT) == EV_ONESHOT) {
-                                            timer->running = false;
-                                        }
-                                        timer->timerCallback (timer->userData);
-                                    }
-                                }
                             }
                         }
                     };

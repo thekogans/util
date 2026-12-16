@@ -29,7 +29,7 @@
 #include "thekogans/util/IntrusiveList.h"
 #include "thekogans/util/GUID.h"
 #include "thekogans/util/TimeSpec.h"
-#include "thekogans/util/Thread2.h"
+#include "thekogans/util/Thread.h"
 #include "thekogans/util/Mutex.h"
 #include "thekogans/util/Condition.h"
 #include "thekogans/util/JobQueue.h"
@@ -445,7 +445,7 @@ namespace thekogans {
                 RunLoop::WorkerCallback *workerCallback;
                 /// \brief
                 /// List of workers.
-                std::vector<Thread2> workers;
+                std::vector<Thread> workers;
                 /// \brief
                 /// Pipeline stages.
                 std::vector<JobQueue::SharedPtr> stages;

@@ -18,7 +18,7 @@
 #include <boost/atomic/detail/config.hpp>
 #include <boost/atomic/detail/operations_lockfree.hpp>
 #include <boost/memory_order.hpp>
-#include "thekogans/util/Thread2.h"
+#include "thekogans/util/Thread.h"
 #include "thekogans/util/SpinRWLock.h"
 
 namespace thekogans {
@@ -64,7 +64,7 @@ namespace thekogans {
 
         void StorageSpinRWLock::Acquire (bool read) noexcept {
             if (read) {
-                for (Thread2::Backoff backoff (maxPauseBeforeYield);; backoff.Pause ()) {
+                for (Thread::Backoff backoff (maxPauseBeforeYield);; backoff.Pause ()) {
                     ui32 currState = operations::load (state, boost::memory_order_seq_cst);
                     if (!(currState & (WRITER | WRITER_PENDING))) {
                         ui32 newState = operations::fetch_add (state, ONE_READER, boost::memory_order_seq_cst);
@@ -76,7 +76,7 @@ namespace thekogans {
                 }
             }
             else {
-                for (Thread2::Backoff backoff (maxPauseBeforeYield);; backoff.Pause ()) {
+                for (Thread::Backoff backoff (maxPauseBeforeYield);; backoff.Pause ()) {
                     ui32 currState = operations::load (state, boost::memory_order_seq_cst);
                     if (!(currState & BUSY)) {
                         if (operations::compare_exchange_strong (

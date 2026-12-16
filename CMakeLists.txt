@@ -141,8 +141,8 @@ target_sources(thekogans_util PRIVATE
     src/SHA2_384_512.cpp src/SHA3.cpp src/SharedAllocator.cpp src/SharedObject.cpp
     src/SizeT.cpp src/SlabAllocatorDetail.cpp src/SlabAllocatorImpl.cpp src/SpinLock.cpp
     src/SpinRWLock.cpp src/StdAllocator.cpp src/StringUtils.cpp src/SystemInfo.cpp
-    src/Thread.cpp src/Thread2.cpp src/ThreadRunLoop.cpp src/Timer.cpp src/TimeSpec.cpp
-    src/ValueParser.cpp src/Variant.cpp src/Vectorizer.cpp src/Version.cpp src/XMLUtils.cpp
+    src/Thread.cpp src/ThreadRunLoop.cpp src/Timer.cpp src/TimeSpec.cpp src/ValueParser.cpp
+    src/Variant.cpp src/Vectorizer.cpp src/Version.cpp src/XMLUtils.cpp
 
     # Integrated 3rdparty code
     src/3rdparty/pugixml/pugixml.cpp
