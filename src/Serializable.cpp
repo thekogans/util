@@ -21,8 +21,6 @@
     #include "thekogans/util/Directory.h"
     #include "thekogans/util/Fraction.h"
     #include "thekogans/util/HRTimerMgr.h"
-    #include "thekogans/util/TransactedFile.h"
-    #include "thekogans/util/TransactedFileBTree.h"
     #include "thekogans/util/SerializableValues.h"
 #endif // defined (THEKOGANS_UTIL_TYPE_Static)
 
@@ -35,14 +33,10 @@ namespace thekogans {
         void Serializable::StaticInit () {
             HRTimerMgr::TimerInfoBase::StaticInit ();
             HRTimerMgr::StaticInit ();
-            TransactedFile::Object::StaticInit ();
-            TransactedFileBTree::Key::StaticInit ();
             StringValue::StaticInit ();
             CloneableStringValue::StaticInit ();
             StringArrayValue::StaticInit ();
             CloneableStringArrayValue::StaticInit ();
-            AddressArrayValue::StaticInit ();
-            CloneableAddressArrayValue::StaticInit ();
             GUIDArrayValue::StaticInit ();
             CloneableGUIDArrayValue::StaticInit ();
         }
