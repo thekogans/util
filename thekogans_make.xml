@@ -651,7 +651,6 @@
     <cpp_source>NullAllocator.cpp</cpp_source>
     <cpp_source>NullLock.cpp</cpp_source>
     <cpp_source>NullLogger.cpp</cpp_source>
-    <cpp_source>PageMap.cpp</cpp_source>
     <cpp_source>Path.cpp</cpp_source>
     <cpp_source>Pipeline.cpp</cpp_source>
     <cpp_source>PipelinePool.cpp</cpp_source>
