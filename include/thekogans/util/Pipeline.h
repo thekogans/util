@@ -388,11 +388,6 @@ namespace thekogans {
                 THEKOGANS_UTIL_DECLARE_REF_COUNTED_POINTERS (State)
 
                 /// \brief
-                /// State has a private heap to help with memory
-                /// management, performance, and global heap fragmentation.
-                THEKOGANS_UTIL_DECLARE_STD_ALLOCATOR_FUNCTIONS
-
-                /// \brief
                 /// Pipeline id.
                 const RunLoop::Id id;
                 /// \brief

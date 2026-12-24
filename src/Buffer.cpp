@@ -26,7 +26,6 @@
 #if defined (TOOLCHAIN_OS_Windows)
     #include "thekogans/util/os/windows/WindowsUtils.h"
 #endif // defined (TOOLCHAIN_OS_Windows)
-#include "thekogans/util/Heap.h"
 #include "thekogans/util/XMLUtils.h"
 #include "thekogans/util/Base64.h"
 #include "thekogans/util/Buffer.h"
@@ -38,12 +37,9 @@ namespace thekogans {
             thekogans::util::Buffer,
             Serializer::TYPE)
 
-        //THEKOGANS_UTIL_IMPLEMENT_HEAP_FUNCTIONS (Buffer)
-        THEKOGANS_UTIL_IMPLEMENT_HEAP_FUNCTIONS_EX (
-            SecureBuffer,
-            SpinLock,
-            THEKOGANS_UTIL_DEFAULT_HEAP_ITEMS_IN_PAGE,
-            SecureAllocator::Instance ())
+        THEKOGANS_UTIL_IMPLEMENT_DYNAMIC_CREATABLE (
+            thekogans::util::SecureBuffer,
+            Serializer::TYPE)
 
         Buffer::Buffer (const Buffer &other) :
                 Serializer (other.endianness),

@@ -15,15 +15,10 @@
 // You should have received a copy of the GNU General Public License
 // along with libthekogans_util. If not, see <http://www.gnu.org/licenses/>.
 
-#include "thekogans/util/Heap.h"
 #include "thekogans/util/PageMap.h"
 
 namespace thekogans {
     namespace util {
-
-        THEKOGANS_UTIL_IMPLEMENT_HEAP_FUNCTIONS_T (PageMap32::Page)
-        THEKOGANS_UTIL_IMPLEMENT_HEAP_FUNCTIONS_T (PageMap64::Page)
-        THEKOGANS_UTIL_IMPLEMENT_HEAP_FUNCTIONS_T (PageMap128::Page)
 
     } // namespace util
 } // namespace thekogans

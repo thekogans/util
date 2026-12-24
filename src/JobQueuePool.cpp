@@ -15,7 +15,6 @@
 // You should have received a copy of the GNU General Public License
 // along with libthekogans_util. If not, see <http://www.gnu.org/licenses/>.
 
-#include "thekogans/util/Heap.h"
 #include "thekogans/util/Timer.h"
 #include "thekogans/util/LockGuard.h"
 #include "thekogans/util/SpinLock.h"
@@ -24,8 +23,6 @@
 
 namespace thekogans {
     namespace util {
-
-        THEKOGANS_UTIL_IMPLEMENT_HEAP_FUNCTIONS (JobQueuePool::JobQueue)
 
         JobQueuePool::JobQueuePool (
                 std::size_t minJobQueues_,

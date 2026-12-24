@@ -103,11 +103,6 @@ namespace thekogans {
             /// Holds information about a future job to be scheduled on the given \see{RunLoop}.
             struct RunLoopJobInfo : public JobInfo {
                 /// \brief
-                /// RunLoopJobInfo has a private heap to help with memory
-                /// management, performance, and global heap fragmentation.
-                THEKOGANS_UTIL_DECLARE_STD_ALLOCATOR_FUNCTIONS
-
-                /// \brief
                 /// \see{RunLoop} the job will be scheduled on.
                 RunLoop::SharedPtr runLoop;
 
@@ -145,11 +140,6 @@ namespace thekogans {
             /// \brief
             /// Holds information about a future job to be scheduled on the given \see{Pipeline}.
             struct PipelineJobInfo : public JobInfo {
-                /// \brief
-                /// PipelineJobInfo has a private heap to help with memory
-                /// management, performance, and global heap fragmentation.
-                THEKOGANS_UTIL_DECLARE_STD_ALLOCATOR_FUNCTIONS
-
                 /// \brief
                 /// \see{Pipeline} the job will be scheduled on.
                 Pipeline::SharedPtr pipeline;

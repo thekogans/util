@@ -84,11 +84,9 @@ namespace thekogans {
             /// Buffer participates in the \see{DynamicCreatable}
             /// dynamic discovery and creation.
             THEKOGANS_UTIL_DECLARE_DYNAMIC_CREATABLE (Buffer)
-
             /// \brief
             /// Buffer has a private heap to help with memory
             /// management, performance, and global heap fragmentation.
-            //THEKOGANS_UTIL_DECLARE_STD_ALLOCATOR_FUNCTIONS
             THEKOGANS_UTIL_IMPLEMENT_GLOBAL_SLAB_ALLOCATOR_FUNCTIONS (Buffer)
 
             /// \brief
@@ -471,9 +469,13 @@ namespace thekogans {
         /// ensure buffer data stays away from prying eyes.
         struct _LIB_THEKOGANS_UTIL_DECL SecureBuffer : public Buffer {
             /// \brief
+            /// Buffer participates in the \see{DynamicCreatable}
+            /// dynamic discovery and creation.
+            THEKOGANS_UTIL_DECLARE_DYNAMIC_CREATABLE (SecureBuffer)
+            /// \brief
             /// SecureBuffer has a private heap to help with memory
             /// management, performance, and global heap fragmentation.
-            THEKOGANS_UTIL_DECLARE_STD_ALLOCATOR_FUNCTIONS
+            THEKOGANS_UTIL_IMPLEMENT_GLOBAL_SLAB_ALLOCATOR_FUNCTIONS (SecureBuffer)
 
             /// \brief
             /// Copy ctor.
@@ -573,7 +575,7 @@ namespace thekogans {
             /// NOTE: The allocator paramater is ignored as SecureBuffer uses
             /// the \see{SecureAllocator}.
             /// \return A clone of this buffer.
-            virtual SharedPtr Clone (
+            virtual Buffer::SharedPtr Clone (
                 Allocator::SharedPtr /*allocator*/ = nullptr) const override;
 
             /// \brief
@@ -586,7 +588,7 @@ namespace thekogans {
             /// NOTE: Unlike other methods, this one does NOT take
             /// readOffset and writeOffset in to account. A straight
             /// subset of [data, data + length) is returned.
-            virtual SharedPtr Subset (
+            virtual Buffer::SharedPtr Subset (
                 std::size_t offset,
                 std::size_t count,
                 Allocator::SharedPtr /*allocator*/ = nullptr) const override;
@@ -597,14 +599,14 @@ namespace thekogans {
             /// \param[in] allocator Allocator for the returned buffer.
             /// NOTE: The allocator paramater is ignored as SecureBuffer uses the SecureAllocator.
             /// \return A buffer containing deflated data.
-            virtual SharedPtr Deflate (
+            virtual Buffer::SharedPtr Deflate (
                 Allocator::SharedPtr /*allocator*/ = nullptr) const override;
             /// \brief
             /// Use zlib to decompress the buffer.
             /// \param[in] allocator Allocator for the returned buffer.
             /// NOTE: The allocator paramater is ignored as SecureBuffer uses the SecureAllocator.
             /// \return A buffer containing inflated data.
-            virtual SharedPtr Inflate (
+            virtual Buffer::SharedPtr Inflate (
                 Allocator::SharedPtr /*allocator*/ = nullptr) const override;
         #endif // defined (THEKOGANS_UTIL_HAVE_ZLIB)
         };

@@ -15,7 +15,6 @@
 // You should have received a copy of the GNU General Public License
 // along with libthekogans_util. If not, see <http://www.gnu.org/licenses/>.
 
-#include "thekogans/util/Heap.h"
 #include "thekogans/util/LockGuard.h"
 #include "thekogans/util/RunLoopScheduler.h"
 
@@ -23,9 +22,6 @@ namespace thekogans {
     namespace util {
 
         RunLoopScheduler::JobInfo::Compare RunLoopScheduler::JobInfo::compare;
-
-        THEKOGANS_UTIL_IMPLEMENT_HEAP_FUNCTIONS (RunLoopScheduler::RunLoopJobInfo)
-        THEKOGANS_UTIL_IMPLEMENT_HEAP_FUNCTIONS (RunLoopScheduler::PipelineJobInfo)
 
         void RunLoopScheduler::Queue::CancelJob (const RunLoop::Job::Id &id) {
             for (std::size_t i = c.size (); i-- > 0;) {

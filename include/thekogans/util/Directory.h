@@ -212,11 +212,8 @@ namespace thekogans {
                 /// \brief
                 /// OS specific Watcher handle.
                 THEKOGANS_UTIL_HANDLE handle;
-            #if defined (TOOLCHAIN_OS_Linux)
                 /// \brief
-                /// Handle to epoll queue that will listen for async events.
-                THEKOGANS_UTIL_HANDLE epollHandle;
-            #endif // defined (TOOLCHAIN_OS_Linux)
+                /// Directory change listening thread.
                 Thread thread;
                 /// \brief
                 /// Alias for OwnerMap<WatchId, Watch>.
@@ -232,10 +229,6 @@ namespace thekogans {
                 /// \brief
                 /// Default ctor.
                 Watcher ();
-                /// \brief
-                /// dtor.
-                /// This is just for show. Watcher is a Singleton.
-                ~Watcher ();
 
                 /// \brief
                 /// Add a directory to watch for changes.

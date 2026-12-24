@@ -16,7 +16,6 @@
 // along with libthekogans_util. If not, see <http://www.gnu.org/licenses/>.
 
 #include <cassert>
-#include "thekogans/util/Heap.h"
 #include "thekogans/util/HRTimer.h"
 #include "thekogans/util/Exception.h"
 #include "thekogans/util/LoggerMgr.h"
@@ -139,8 +138,6 @@ namespace thekogans {
                 }
             }
         }
-
-        THEKOGANS_UTIL_IMPLEMENT_HEAP_FUNCTIONS (Pipeline::State)
 
         Pipeline::State::State (
                 const Stage *begin,

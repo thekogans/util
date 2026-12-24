@@ -193,11 +193,6 @@ namespace thekogans {
                 /// Declare \see{RefCounted} pointers.
                 THEKOGANS_UTIL_DECLARE_REF_COUNTED_POINTERS (JobQueue)
 
-                /// \brief
-                /// JobQueue has a private heap to help with memory
-                /// management, performance, and global heap fragmentation.
-                THEKOGANS_UTIL_DECLARE_STD_ALLOCATOR_FUNCTIONS
-
                 /// \enum
                 /// JobQueue priority.
                 enum Priority {

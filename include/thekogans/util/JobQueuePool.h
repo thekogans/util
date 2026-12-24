@@ -23,6 +23,7 @@
 #include <atomic>
 #include "thekogans/util/Config.h"
 #include "thekogans/util/Types.h"
+#include "thekogans/util/SlabAllocator.h"
 #include "thekogans/util/IntrusiveList.h"
 #include "thekogans/util/Thread.h"
 #include "thekogans/util/JobQueue.h"
@@ -119,7 +120,7 @@ namespace thekogans {
                 /// \brief
                 /// JobQueue has a private heap to help with memory
                 /// management, performance, and global heap fragmentation.
-                THEKOGANS_UTIL_DECLARE_STD_ALLOCATOR_FUNCTIONS
+                THEKOGANS_UTIL_IMPLEMENT_GLOBAL_SLAB_ALLOCATOR_FUNCTIONS (JobQueue)
 
             private:
                 /// \brief

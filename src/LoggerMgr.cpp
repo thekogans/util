@@ -21,7 +21,6 @@
 #include <ctime>
 #include <cassert>
 #include <iostream>
-#include "thekogans/util/Heap.h"
 #include "thekogans/util/Exception.h"
 #include "thekogans/util/LockGuard.h"
 #include "thekogans/util/TimeSpec.h"
@@ -33,8 +32,6 @@ namespace thekogans {
     namespace util {
 
         const char * const LoggerMgr::SUBSYSTEM_GLOBAL = "global";
-
-        THEKOGANS_UTIL_IMPLEMENT_HEAP_FUNCTIONS (LoggerMgr::Entry)
 
         LoggerMgr::~LoggerMgr () {
             THEKOGANS_UTIL_TRY {
@@ -528,7 +525,7 @@ namespace thekogans {
                 const std::string &header,
                 const std::string &message) {
             if (subsystem != nullptr && level > Invalid && level <= MaxLevel) {
-                Entry::UniquePtr entry (new Entry (subsystem, level, header, message));
+                Entry::UniquePtr entry (new Entry{subsystem, level, header, message});
                 if (FilterEntry (*entry)) {
                     LockGuard<Mutex> guard (mutex);
                     LoggerMap::iterator it = loggerMap.find (subsystem);

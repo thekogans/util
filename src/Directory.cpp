@@ -49,7 +49,7 @@
 #endif // defined (TOOLCHAIN_OS_Windows)
 #include "thekogans/util/Flags.h"
 #include "thekogans/util/Path.h"
-#include "thekogans/util/Heap.h"
+#include "thekogans/util/SlabAllocator.h"
 #include "thekogans/util/LockGuard.h"
 #include "thekogans/util/Exception.h"
 #include "thekogans/util/LoggerMgr.h"
@@ -61,7 +61,7 @@ namespace thekogans {
     namespace util {
 
         struct Directory::Watcher::Watch {
-            THEKOGANS_UTIL_DECLARE_STD_ALLOCATOR_FUNCTIONS
+            THEKOGANS_UTIL_IMPLEMENT_GLOBAL_SLAB_ALLOCATOR_FUNCTIONS (Watch)
 
             using UniquePtr = std::unique_ptr<Watch>;
 
@@ -76,7 +76,7 @@ namespace thekogans {
             ui8 buffer[BUFFER_SIZE];
         #elif defined (TOOLCHAIN_OS_OSX)
             struct Entry {
-                THEKOGANS_UTIL_DECLARE_STD_ALLOCATOR_FUNCTIONS
+                THEKOGANS_UTIL_IMPLEMENT_GLOBAL_SLAB_ALLOCATOR_FUNCTIONS (Entry)
 
                 using UniquePtr = std::unique_ptr<Entry>;
 
@@ -249,22 +249,36 @@ namespace thekogans {
         #endif // defined (TOOLCHAIN_OS_Windows)
         };
 
-    #if defined (TOOLCHAIN_OS_OSX)
-        THEKOGANS_UTIL_IMPLEMENT_HEAP_FUNCTIONS (Directory::Watcher::Watch::Entry)
-    #endif // defined (TOOLCHAIN_OS_OSX)
-
-        THEKOGANS_UTIL_IMPLEMENT_HEAP_FUNCTIONS (Directory::Watcher::Watch)
-
         Directory::Watcher::Watcher () :
             #if defined (TOOLCHAIN_OS_Windows)
                 handle (CreateIoCompletionPort (THEKOGANS_UTIL_INVALID_HANDLE_VALUE, 0, 0, 1)),
             #elif defined (TOOLCHAIN_OS_Linux)
                 handle (inotify_init1 (IN_NONBLOCK)),
-                epollHandle (epoll_create (5)),
             #elif defined (TOOLCHAIN_OS_OSX)
                 handle (kqueue ()),
             #endif // defined (TOOLCHAIN_OS_Windows)
                 thread ([&] () noexcept {
+                    if (THEKOGANS_UTIL_UNLIKELY (handle == THEKOGANS_UTIL_INVALID_HANDLE_VALUE)) {
+                        return;
+                    }
+                #if defined (TOOLCHAIN_OS_Linux)
+                    THEKOGANS_UTIL_HANDLE epollHandle = epoll_create (5);
+                    if (epollHandle == THEKOGANS_UTIL_INVALID_HANDLE_VALUE) {
+                        THEKOGANS_UTIL_LOG_SUBSYSTEM_EXCEPTION (
+                            THEKOGANS_UTIL,
+                            THEKOGANS_UTIL_ERROR_CODE_EXCEPTION (THEKOGANS_UTIL_OS_ERROR_CODE));
+                        return;
+                    }
+                    epoll_event epollEvent = {0};
+                    epollEvent.events = EPOLLIN;
+                    epollEvent.data.fd = handle;
+                    if (epoll_ctl (epollHandle, EPOLL_CTL_ADD, handle, &epollEvent) < 0) {
+                        THEKOGANS_UTIL_LOG_SUBSYSTEM_EXCEPTION (
+                            THEKOGANS_UTIL,
+                            THEKOGANS_UTIL_ERROR_CODE_EXCEPTION (THEKOGANS_UTIL_OS_ERROR_CODE));
+                        return;
+                    }
+                #endif // defined (TOOLCHAIN_OS_Linux)
                     while (1) {
                         THEKOGANS_UTIL_TRY {
                         #if defined (TOOLCHAIN_OS_Windows)
@@ -332,7 +346,9 @@ namespace thekogans {
                             if (count < 0) {
                                 THEKOGANS_UTIL_ERROR_CODE errorCode = THEKOGANS_UTIL_OS_ERROR_CODE;
                                 if (errorCode != EINTR) {
-                                    THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
+                                    THEKOGANS_UTIL_LOG_SUBSYSTEM_EXCEPTION (
+                                        THEKOGANS_UTIL,
+                                        THEKOGANS_UTIL_ERROR_CODE_EXCEPTION (errorCode));
                                 }
                             }
                             else if (count == 1 && epollEvent.data.fd == handle) {
@@ -341,8 +357,9 @@ namespace thekogans {
                                 if (length > 0) {
                                     std::vector<char> buffer (length);
                                     if (read (handle, buffer.data (), length) != (int)length) {
-                                        THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
-                                            THEKOGANS_UTIL_OS_ERROR_CODE);
+                                        THEKOGANS_UTIL_LOG_SUBSYSTEM_EXCEPTION (
+                                            THEKOGANS_UTIL,
+                                            THEKOGANS_UTIL_ERROR_CODE_EXCEPTION (THEKOGANS_UTIL_OS_ERROR_CODE));
                                     }
                                     for (ui32 i = 0; i < length;) {
                                         inotify_event *event = (inotify_event *)&buffer[i];
@@ -386,7 +403,9 @@ namespace thekogans {
                             if (count < 0) {
                                 THEKOGANS_UTIL_ERROR_CODE errorCode = THEKOGANS_UTIL_OS_ERROR_CODE;
                                 if (errorCode != EINTR) {
-                                    THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (errorCode);
+                                    THEKOGANS_UTIL_LOG_SUBSYSTEM_EXCEPTION (
+                                        THEKOGANS_UTIL,
+                                        THEKOGANS_UTIL_ERROR_CODE_EXCEPTION (errorCode));
                                 }
                             }
                             else {
@@ -451,35 +470,11 @@ namespace thekogans {
                         THEKOGANS_UTIL_CATCH_AND_LOG_SUBSYSTEM (THEKOGANS_UTIL)
                     }
                 }) {
-            if (handle == THEKOGANS_UTIL_INVALID_HANDLE_VALUE) {
+            if (THEKOGANS_UTIL_UNLIKELY (handle == THEKOGANS_UTIL_INVALID_HANDLE_VALUE)) {
                 THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
                     THEKOGANS_UTIL_OS_ERROR_CODE);
             }
-        #if defined (TOOLCHAIN_OS_Linux)
-            if (epollHandle == THEKOGANS_UTIL_INVALID_HANDLE_VALUE) {
-                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
-                    THEKOGANS_UTIL_OS_ERROR_CODE);
-            }
-            epoll_event epollEvent = {0};
-            epollEvent.events = EPOLLIN;
-            epollEvent.data.fd = handle;
-            if (epoll_ctl (epollHandle, EPOLL_CTL_ADD, handle, &epollEvent) < 0) {
-                THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
-                    THEKOGANS_UTIL_OS_ERROR_CODE);
-            }
-        #endif // defined (TOOLCHAIN_OS_Linux)
             thread.SetName ("Directory::Watcher");
-        }
-
-        Directory::Watcher::~Watcher () {
-        #if defined (TOOLCHAIN_OS_Windows)
-            CloseHandle (handle);
-        #elif defined (TOOLCHAIN_OS_Linux)
-            close (handle);
-            close (epollHandle);
-        #elif defined (TOOLCHAIN_OS_OSX)
-            close (handle);
-        #endif // defined (TOOLCHAIN_OS_Windows)
         }
 
         Directory::Watcher::WatchId Directory::Watcher::AddWatch (

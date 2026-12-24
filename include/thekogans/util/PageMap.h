@@ -388,7 +388,7 @@ namespace thekogans {
 
                 /// \brief
                 /// Delete pages.
-                /// \param[in] dirty_ true == delete dirty page. false == delete clean pages.
+                /// \param[in] dirty_ true == delete dirty pages. false == delete clean pages.
                 /// \return true == the node is empty, false == the node has pages/nodes remaining.
                 virtual bool Clear (bool dirty_) = 0;
 
@@ -1248,7 +1248,7 @@ namespace thekogans {
                 return (offset >> bitsPerPage) & PAGE_CACHE_MASK;
             }
             /// \brief
-            /// Given a page offset (offset & ~pageMask), look up the corresponding page is in the cache.
+            /// Given a page offset (offset & ~pageMask), look up the corresponding page in the cache.
             /// \param[in] offset A page offset to look up.
             /// \return The corresponding page, nullptr if not in the cache.
             inline Page *LookupCachedPage (OffsetType offset) const noexcept {

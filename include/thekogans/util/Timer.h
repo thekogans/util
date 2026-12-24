@@ -132,11 +132,6 @@ namespace thekogans {
             /// Declare \see{RefCounted} pointers.
             THEKOGANS_UTIL_DECLARE_REF_COUNTED_POINTERS (Timer)
 
-            /// \brief
-            /// Timer has a private heap to help with memory
-            /// management, performance, and global heap fragmentation.
-            THEKOGANS_UTIL_DECLARE_STD_ALLOCATOR_FUNCTIONS
-
         private:
             /// \brief
             /// Timer name.

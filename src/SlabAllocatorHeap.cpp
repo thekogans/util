@@ -30,8 +30,8 @@ namespace thekogans {
                 minExp (minExp_),
                 maxExp (maxExp_),
                 numPools (maxExp - minExp),
-                minSize (1ULL << minExp),
-                maxSize (1ULL << maxExp) {
+                minSize (THEKOGANS_UTIL_UI64_LITERAL (1) << minExp),
+                maxSize (THEKOGANS_UTIL_UI64_LITERAL (1) << maxExp) {
             // Validate input.
             if (minExp < DEFAULT_MIN_EXP || minExp >= maxExp || numPools > MAX_POOLS) {
                 THEKOGANS_UTIL_THROW_ERROR_CODE_EXCEPTION (
@@ -51,14 +51,14 @@ namespace thekogans {
 
         tk_mem_t SlabAllocatorHeap::Alloc (std::size_t size) {
             if (THEKOGANS_UTIL_UNLIKELY (size < minSize || size > maxSize)) {
-                return tk_mem_t {nullptr, 0};
+                return tk_mem_t{nullptr, 0};
             }
             std::size_t poolIndex = GetMemPoolIndex (size);
             return tk_mem_t{pools[poolIndex]->Alloc (), poolIndex};
         }
 
         std::size_t SlabAllocatorHeap::GetMemSize (std::size_t poolIndex) {
-            return 1ULL << (poolIndex + minExp);
+            return THEKOGANS_UTIL_UI64_LITERAL (1) << (poolIndex + minExp);
         }
 
         std::size_t SlabAllocatorHeap::GetMemPoolIndex (std::size_t size) {

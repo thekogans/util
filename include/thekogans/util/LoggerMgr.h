@@ -228,51 +228,17 @@ namespace thekogans {
                 using UniquePtr = std::unique_ptr<Entry>;
 
                 /// \brief
-                /// Entry has a private heap to help with memory
-                /// management, performance, and global heap fragmentation.
-                THEKOGANS_UTIL_DECLARE_STD_ALLOCATOR_FUNCTIONS
-
-                /// \brief
                 /// Subsystem that generated this log entry.
                 std::string subsystem;
                 /// \brief
                 /// Entry log level.
-                ui32 level;
+                ui32 level{Invalid};
                 /// \brief
                 /// Entry header.
                 std::string header;
                 /// \brief
                 /// Entry message.
                 std::string message;
-
-                /// \brief
-                /// ctor.
-                /// \param[in] subsystem_ Subsystem that generated this log entry.
-                /// \param[in] level_ Entry log level.
-                Entry (
-                    const char *subsystem_,
-                    ui32 level_) :
-                    subsystem (subsystem_),
-                    level (level_) {}
-                /// \brief
-                /// ctor.
-                /// \param[in] subsystem_ Subsystem that generated this log entry.
-                /// \param[in] level_ Entry log level.
-                /// \param[in] header_ Entry header.
-                /// \param[in] message_ Entry message.
-                Entry (
-                    const std::string &subsystem_,
-                    ui32 level_,
-                    const std::string &header_,
-                    const std::string &message_) :
-                    subsystem (subsystem_),
-                    level (level_),
-                    header (header_),
-                    message (message_) {}
-
-                /// \brief
-                /// Entry is neither copy constructable, nor assignable.
-                THEKOGANS_UTIL_DISALLOW_COPY_AND_ASSIGN (Entry)
             };
 
             /// \struct LoggerMgr::Filter LoggerMgr.h thekogans/util/LoggerMgr.h

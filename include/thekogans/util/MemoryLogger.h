@@ -22,6 +22,7 @@
 #include <string>
 #include "thekogans/util/Config.h"
 #include "thekogans/util/Types.h"
+#include "thekogans/util/SlabAllocator.h"
 #include "thekogans/util/Logger.h"
 #include "thekogans/util/LoggerMgr.h"
 #include "thekogans/util/IntrusiveList.h"
@@ -61,7 +62,7 @@ namespace thekogans {
                 /// \brief
                 /// Entry has a private heap to help with memory
                 /// management, performance, and global heap fragmentation.
-                THEKOGANS_UTIL_DECLARE_STD_ALLOCATOR_FUNCTIONS
+                THEKOGANS_UTIL_IMPLEMENT_GLOBAL_SLAB_ALLOCATOR_FUNCTIONS (Entry)
 
                 /// \brief
                 /// Alias for std::unique_ptr<Entry>.
