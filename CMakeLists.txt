@@ -136,7 +136,7 @@ target_sources(thekogans_util PRIVATE
     src/Plugins.cpp src/Point.cpp src/RandomSeekSerializer.cpp src/RandomSource.cpp
     src/Rectangle.cpp src/RefCounted.cpp src/RunLoop.cpp src/RunLoopScheduler.cpp
     src/RWLock.cpp src/Scheduler.cpp src/SecureAllocator.cpp src/Serializable.cpp
-    src/SerializableHeader.cpp src/SerializableString.cpp src/SerializableValues.cpp
+    src/SerializableHeader.cpp src/SerializableValues.cpp
     src/Serializer.cpp src/SHA1.cpp src/SHA2.cpp src/SHA2_224_256.cpp
     src/SHA2_384_512.cpp src/SHA3.cpp src/SharedAllocator.cpp src/SharedObject.cpp
     src/SizeT.cpp src/SlabAllocatorDetail.cpp src/SlabAllocatorImpl.cpp src/SpinLock.cpp
