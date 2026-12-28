@@ -18,7 +18,6 @@
 #include <cctype>
 #include <limits>
 #include <sstream>
-#include "thekogans/util/Heap.h"
 #include "thekogans/util/Exception.h"
 #include "thekogans/util/StringUtils.h"
 #include "thekogans/util/XMLUtils.h"

@@ -22,6 +22,7 @@
 #include <vector>
 #include "thekogans/util/Config.h"
 #include "thekogans/util/Types.h"
+#include "thekogans/util/SlabAllocator.h"
 #include "thekogans/util/Variant.h"
 #include "thekogans/util/SizeT.h"
 #include "thekogans/util/DynamicCreatable.h"
@@ -69,13 +70,12 @@ namespace thekogans {
             /// Common declarations used by all Value derivatives.
             #define THEKOGANS_UTIL_DECLARE_JSON_VALUE(_T)\
                 THEKOGANS_UTIL_DECLARE_DYNAMIC_CREATABLE (_T)\
-                THEKOGANS_UTIL_DECLARE_STD_ALLOCATOR_FUNCTIONS
+                THEKOGANS_UTIL_IMPLEMENT_GLOBAL_SLAB_ALLOCATOR_FUNCTIONS (_T)
 
             /// \def THEKOGANS_UTIL_IMPLEMENT_JSON_VALUE(_T)
             /// Common implementations used by all Value derivatives.
             #define THEKOGANS_UTIL_IMPLEMENT_JSON_VALUE(_T)\
-                THEKOGANS_UTIL_IMPLEMENT_DYNAMIC_CREATABLE (_T, Value::TYPE)\
-                THEKOGANS_UTIL_IMPLEMENT_HEAP_FUNCTIONS (_T)
+                THEKOGANS_UTIL_IMPLEMENT_DYNAMIC_CREATABLE (_T, Value::TYPE)
 
             /// \struct JSON::Bool JSON.h thekogans/util/JSON.h
             ///

@@ -16,7 +16,6 @@
 // along with libthekogans_util. If not, see <http://www.gnu.org/licenses/>.
 
 #include <fstream>
-#include "thekogans/util/Heap.h"
 #include "thekogans/util/Exception.h"
 #include "thekogans/util/Path.h"
 #include "thekogans/util/File.h"
@@ -27,8 +26,6 @@
 
 namespace thekogans {
     namespace util {
-
-        THEKOGANS_UTIL_IMPLEMENT_HEAP_FUNCTIONS (Plugins::Plugin)
 
         void Plugins::Plugin::Load (const std::string &directory) {
             std::string pluginPath = MakePath (directory, path);

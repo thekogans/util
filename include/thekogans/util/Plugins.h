@@ -59,11 +59,6 @@ namespace thekogans {
                 THEKOGANS_UTIL_DECLARE_REF_COUNTED_POINTERS (Plugin)
 
                 /// \brief
-                /// Plugin has a private heap to help with memory
-                /// management, performance, and global heap fragmentation.
-                THEKOGANS_UTIL_DECLARE_STD_ALLOCATOR_FUNCTIONS
-
-                /// \brief
                 /// Plugin path relative to the xml file.
                 std::string path;
                 /// \brief
