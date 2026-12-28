@@ -165,7 +165,7 @@ namespace thekogans {
                     callable ([args = std::make_tuple (std::forward<F> (f_), std::forward<Args> (args_)...)] () mutable {
                         std::apply (
                             [] (auto &&func, auto &&... params) {
-                                // 3. Invoke directly. This cleanly bypasses the strict noexcept
+                                // Invoke directly. This cleanly bypasses the strict noexcept
                                 // template resolution constraint of std::invoke.
                                 std::forward<decltype (func)> (func)(std::forward<decltype (params)> (params)...);
                             },

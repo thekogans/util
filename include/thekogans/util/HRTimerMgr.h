@@ -239,23 +239,12 @@ namespace thekogans {
             /// \def THEKOGANS_UTIL_HRTIMERMGR_TIMERINFOBASE(_T)
             /// Common declarations used by all Value derivatives.
             #define THEKOGANS_UTIL_DECLARE_HRTIMERMGR_TIMERINFOBASE(_T)\
-                THEKOGANS_UTIL_DECLARE_SERIALIZABLE (_T)\
-                THEKOGANS_UTIL_DECLARE_STD_ALLOCATOR_FUNCTIONS
+                THEKOGANS_UTIL_DECLARE_SERIALIZABLE (_T)
 
-            /// \def THEKOGANS_UTIL_HRTIMERMGR_TIMERINFOBASE(_T, version, classSize, minItemsInPage)
+            /// \def THEKOGANS_UTIL_HRTIMERMGR_TIMERINFOBASE(_T, version, classSize)
             /// Common implementations used by all Value derivatives.
-            #define THEKOGANS_UTIL_IMPLEMENT_HRTIMERMGR_TIMERINFOBASE(\
-                    _T, version, classSize, minItemsInPage)\
-                THEKOGANS_UTIL_IMPLEMENT_SERIALIZABLE (\
-                    _T,\
-                    version,\
-                    classSize,\
-                    TimerInfoBase::TYPE)\
-                THEKOGANS_UTIL_IMPLEMENT_HEAP_FUNCTIONS_EX (\
-                    _T,\
-                    SpinLock,\
-                    minItemsInPage,\
-                    DefaultAllocator::Instance ())
+            #define THEKOGANS_UTIL_IMPLEMENT_HRTIMERMGR_TIMERINFOBASE(_T, version, classSize)\
+                THEKOGANS_UTIL_IMPLEMENT_SERIALIZABLE (_T, version, classSize, TimerInfoBase::TYPE)
 
             /// \struct HRTimerMgr::TimerInfo HRTimerMgr.h thekogans/util/HRTimerMgr.h
             ///

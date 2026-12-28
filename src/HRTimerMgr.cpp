@@ -15,7 +15,6 @@
 // You should have received a copy of the GNU General Public License
 // along with libthekogans_util. If not, see <http://www.gnu.org/licenses/>.
 
-#include "thekogans/util/Heap.h"
 #include "thekogans/util/HRTimerMgr.h"
 
 namespace thekogans {
@@ -52,15 +51,7 @@ namespace thekogans {
 
         ////////////////////////////////////////////////////////////////////////////////////////
 
-        #if !defined (THEKOGANS_UTIL_MIN_TIMER_INFOS_IN_PAGE)
-            #define THEKOGANS_UTIL_MIN_TIMER_INFOS_IN_PAGE 64
-        #endif // !defined (THEKOGANS_UTIL_MIN_TIMER_INFOS_IN_PAGE)
-
-        THEKOGANS_UTIL_IMPLEMENT_HRTIMERMGR_TIMERINFOBASE (
-            thekogans::util::HRTimerMgr::TimerInfo,
-            1,
-            0,
-            THEKOGANS_UTIL_MIN_TIMER_INFOS_IN_PAGE)
+        THEKOGANS_UTIL_IMPLEMENT_HRTIMERMGR_TIMERINFOBASE (thekogans::util::HRTimerMgr::TimerInfo, 1, 0)
 
         void HRTimerMgr::TimerInfo::Start () {
             start = HRTimer::Click ();
@@ -135,15 +126,7 @@ namespace thekogans {
 
         ////////////////////////////////////////////////////////////////////////////////////////
 
-        #if !defined (THEKOGANS_UTIL_MIN_SCOPE_INFOS_IN_PAGE)
-            #define THEKOGANS_UTIL_MIN_SCOPE_INFOS_IN_PAGE 64
-        #endif // !defined (THEKOGANS_UTIL_MIN_SCOPE_INFOS_IN_PAGE)
-
-        THEKOGANS_UTIL_IMPLEMENT_HRTIMERMGR_TIMERINFOBASE (
-            thekogans::util::HRTimerMgr::ScopeInfo,
-            1,
-            0,
-            THEKOGANS_UTIL_MIN_SCOPE_INFOS_IN_PAGE)
+        THEKOGANS_UTIL_IMPLEMENT_HRTIMERMGR_TIMERINFOBASE (thekogans::util::HRTimerMgr::ScopeInfo, 1, 0)
 
         HRTimerMgr::ScopeInfo *HRTimerMgr::ScopeInfo::BeginScope (
                 const std::string &name) {

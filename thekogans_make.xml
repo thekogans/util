@@ -71,7 +71,6 @@
     <cpp_header>$(organization)/$(project_directory)/Barrier.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/Base64.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/BitSet.h</cpp_header>
-    <cpp_header>$(organization)/$(project_directory)/BlockAllocator.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/Buffer.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/ByteSwap.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/ChildProcess.h</cpp_header>
@@ -99,7 +98,6 @@
     <cpp_header>$(organization)/$(project_directory)/HRTimer.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/HRTimerMgr.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/Hash.h</cpp_header>
-    <cpp_header>$(organization)/$(project_directory)/Heap.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/IntrusiveList.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/JSON.h</cpp_header>
     <cpp_header>$(organization)/$(project_directory)/JobQueue.h</cpp_header>
@@ -616,7 +614,6 @@
     <cpp_source>Barrier.cpp</cpp_source>
     <cpp_source>Base64.cpp</cpp_source>
     <cpp_source>BitSet.cpp</cpp_source>
-    <cpp_source>BlockAllocator.cpp</cpp_source>
     <cpp_source>Buffer.cpp</cpp_source>
     <cpp_source>ChildProcess.cpp</cpp_source>
     <cpp_source>CommandLineOptions.cpp</cpp_source>
@@ -638,7 +635,6 @@
     <cpp_source>HRTimer.cpp</cpp_source>
     <cpp_source>HRTimerMgr.cpp</cpp_source>
     <cpp_source>Hash.cpp</cpp_source>
-    <cpp_source>Heap.cpp</cpp_source>
     <cpp_source>JSON.cpp</cpp_source>
     <cpp_source>JobQueue.cpp</cpp_source>
     <cpp_source>JobQueuePool.cpp</cpp_source>
