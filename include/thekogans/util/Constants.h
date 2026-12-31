@@ -603,6 +603,13 @@ namespace thekogans {
             return (std::size_t)(value * ((std::size_t)~(std::size_t)0 / 255)) >> (sizeof (std::size_t) - 1) * CHAR_BIT;
         #endif // defined (__GNUC__) || defined (__clang__)
         }
+        /// \brief
+        /// Return the count of '0' bits in value.
+        /// \param[in] value Value to examine.
+        /// \return Number of 0 bits in value.
+        inline constexpr std::size_t ZeroBitCount (std::size_t value) {
+            return BitWidth<std::size_t>::value - OneBitCount (value);
+        }
 
         /// \brief
         /// Return the count of trailing 0 bits.
@@ -669,18 +676,12 @@ namespace thekogans {
             return value > 0 && (value & (value - 1)) == 0;
         }
         /// \brief
-        /// Return the count of '0' bits in value.
-        /// \param[in] value Value to examine.
-        /// \return Number of 0 bits in value.
-        inline constexpr std::size_t ZeroBitCount (std::size_t value) {
-            return BitWidth<std::size_t>::value - OneBitCount (value);
-        }
-        /// \brief
         /// Align value to the next power of 2.
         /// If value is already aligned, leave it alone.
         /// \param[in] value Value to align.
         /// \return Value aligned to power of 2 boundary.
-        inline constexpr std::size_t Align (std::size_t value) {
+        template<typename T>
+        [[nodiscard]] inline constexpr T Align (T value) {
             if (value > 0) {
                 --value;
                 value |= value >> 1;
@@ -688,8 +689,7 @@ namespace thekogans {
                 value |= value >> 4;
                 value |= value >> 8;
                 value |= value >> 16;
-                // Conditionally shift for 64-bit platforms (where sizeof (size_t) == 8)
-                if constexpr (sizeof (std::size_t) >= 8) {
+                if constexpr (Width<T>::value >= 8) {
                     value |= value >> 32;
                 }
             }

@@ -72,7 +72,7 @@ namespace thekogans {
 
         private:
             /// \brief
-            /// Forward declaration on Impl.
+            /// Forward declaration of Impl.
             struct Impl;
             /// \brief
             /// Implementation.
